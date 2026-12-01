@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ramadan Infaq 1448H · TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Amiri:wght@700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--maar:#0A9343;--forest:#1E5B3F;--deep:#123B1B;--navy:#092E6E;--gold:#C9A24B;--gsoft:#F1DFA6;--bronze:#8A5A24;--paper:#FFFDF8;--muted:rgba(255,255,255,.68);--faint:rgba(255,255,255,.4);--dl:rgba(201,162,75,.35);--t100:#1E5B3F;--t250:#D9922B;--t300:#2A5BC4;--t400:#8A5A24;--t500:#0A9343}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--deep);overflow:hidden}
+body{font-family:Poppins,"Helvetica Neue",Arial,sans-serif;color:#fff}
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;display:grid;grid-template-rows:146px 1fr 80px;overflow:hidden;background:var(--deep)}
+.top{display:grid;grid-template-columns:560px 1fr 540px;align-items:center;gap:24px;padding:0 44px;border-bottom:2px solid var(--gold);background:var(--forest)}
+.lock{display:flex;align-items:center;gap:18px}
+.logo{width:84px;height:84px;flex:none;background:var(--maar);display:grid;place-items:center;font-size:12px;font-weight:600;letter-spacing:.1em;outline:1px dashed #fff;outline-offset:-7px}
+.lock b{display:block;font-size:30px;font-weight:600;line-height:1.1}
+.lock i{display:block;font-size:17px;color:var(--muted)}
+.mid-h{text-align:center}
+.mid-h .ar{font-family:Amiri,serif;font-weight:700;font-size:30px;color:var(--gsoft);line-height:1.2}
+.mid-h h1{margin:0;font-size:52px;font-weight:700;line-height:1.05}
+.mid-h p{margin:2px 0 0;font-size:18px;color:var(--muted)}
+.total{background:var(--deep);border:2px solid var(--gold);border-radius:16px;padding:12px 20px}
+.total small{display:block;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--gsoft)}
+.total .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.total strong{font-size:46px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.total .of{font-size:16px;color:var(--muted);white-space:nowrap}
+.bar{height:10px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:6px;transition:width 1.2s ease}
+.mid{display:grid;grid-template-columns:1fr 470px;gap:30px;padding:22px 44px 18px;min-height:0}
+.scenes{position:relative;min-height:0}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs span{font-size:15px;letter-spacing:.08em;text-transform:uppercase;padding:7px 14px;border-radius:999px;border:1px solid var(--dl);color:var(--muted);position:relative;overflow:hidden}
+.tabs span.on{background:var(--gsoft);color:var(--deep);border-color:var(--gsoft);font-weight:600}
+.tabs span.on::after{content:"";position:absolute;left:0;bottom:0;height:4px;background:var(--bronze);width:0;animation:tick var(--dur,15s) linear forwards}
+@keyframes tick{to{width:100%}}
+.scene{position:absolute;inset:56px 0 0;display:flex;flex-direction:column;min-height:0;opacity:0;transform:translateY(12px);transition:opacity .7s,transform .7s}
+.scene.on{opacity:1;transform:none}
+.scene h2{margin:0;font-size:40px;font-weight:700;line-height:1.1}
+.scene h2 em{font-style:normal;color:var(--gsoft)}
+.scene .sub{margin:4px 0 16px;font-size:18px;color:var(--muted)}
+.today{display:grid;gap:12px;flex:1;min-height:0}
+.tt{border-radius:12px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 30%,var(--deep));display:grid;grid-template-rows:34px 1fr;overflow:hidden;min-width:0}
+.tt .h{background:var(--c);display:flex;justify-content:space-between;align-items:center;padding:0 10px;font-weight:700;font-size:18px}
+.tt .h span{font-size:11px;font-weight:500;opacity:.8}
+.tt .b{padding:8px 12px;display:flex;align-items:center;min-width:0}
+.tt .nm{font-size:var(--fs,22px);font-weight:600;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tt.o{border-style:dashed;background:transparent}
+.tt.o .b{justify-content:center;color:var(--faint);font-size:16px}
+.tt.h2 .nm{color:var(--muted);font-style:italic;font-weight:500;font-size:18px}
+.tt.fresh{animation:fresh 2.2s ease 3}
+@keyframes fresh{50%{box-shadow:0 0 0 6px rgba(241,223,166,.7)}}
+.board{display:flex;flex-direction:column;gap:5px;flex:1;min-height:0}
+.brow{flex:1;display:grid;grid-template-columns:150px 1fr;align-items:center;gap:12px;min-height:0;padding:0 8px;border-radius:9px}
+.brow:nth-child(odd){background:rgba(255,255,255,.035)}
+.brow.now{background:rgba(241,223,166,.18)}
+.brow .d{font-weight:700;font-size:20px;white-space:nowrap;line-height:1}
+.brow .d i{font-style:normal;font-weight:600;font-size:13px;color:var(--gsoft);margin-left:6px}
+.chips{overflow:hidden;min-width:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 36px),transparent)}
+.belt{display:flex;gap:6px;width:max-content;padding-left:10px}
+.belt.run{animation:belt var(--bd,40s) linear infinite;animation-delay:var(--bdl,0s)}
+@keyframes belt{to{transform:translateX(-50%)}}
+.chip{font-size:15px;font-weight:600;padding:4px 12px;border-radius:999px;background:var(--c);white-space:nowrap;flex:none;display:inline-flex;gap:8px}
+.chip b{opacity:.85}
+.chip.o{background:transparent;border:1.5px dashed var(--c);color:var(--faint);font-weight:500}
+.chip.h2{background:transparent;border:1.5px solid var(--c);color:var(--muted);font-style:italic}
+.belt .gap{width:36px;flex:none}
+.left{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:12px;align-content:start}
+.lc{background:var(--forest);border-radius:12px;padding:12px 10px;text-align:center;border:2px solid transparent}
+.lc.l10{border-color:var(--gold)}
+.lc.now{background:var(--gsoft);color:var(--deep)}
+.lc b{display:block;font-size:30px;line-height:1.1}
+.lc span{display:block;font-size:13px;color:var(--muted)}
+.lc.now span{color:var(--deep)}
+.lc .m{height:8px;border-radius:4px;background:rgba(255,255,255,.18);margin-top:8px;overflow:hidden}
+.lc .m i{display:block;height:100%;background:var(--gold)}
+.side{display:flex;flex-direction:column;gap:16px;min-height:0}
+.qr-card{background:var(--paper);color:var(--deep);border-radius:18px;padding:20px 22px;display:grid;grid-template-columns:180px 1fr;gap:18px;align-items:center;border-bottom:4px solid var(--gold)}
+.qr{width:180px;height:180px;display:grid;place-items:center;background:#fff;border-radius:8px}
+.qr img,.qr canvas{width:168px!important;height:168px!important}
+.qr-card h3{margin:0;font-size:27px;font-weight:700;line-height:1.1;color:var(--navy)}
+.qr-card p{margin:8px 0 0;font-size:15px;line-height:1.4;color:#5B6159}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend span::before{content:"";width:13px;height:13px;border-radius:3px;background:var(--c)}
+.feed{flex:1;min-height:0;background:var(--forest);border-radius:16px;padding:16px 20px;overflow:hidden}
+.feed h4{margin:0 0 10px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--gsoft);display:flex;align-items:center;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--gold);animation:pulse 2s infinite}
+.dot.off{background:#B5473A;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(201,162,75,.7)}70%{box-shadow:0 0 0 12px rgba(201,162,75,0)}100%{box-shadow:0 0 0 0 rgba(201,162,75,0)}}
+.feed ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.feed li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding-bottom:9px;border-bottom:1px solid var(--dl)}
+.feed li b{font-size:21px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.feed li small{font-size:13px;color:var(--muted)}
+.feed li time{font-size:13px;color:var(--faint);text-align:right}
+.amt{font-weight:700;border-radius:999px;padding:2px 10px;background:var(--c);font-size:15px}
+.ticker{display:flex;align-items:center;background:var(--gold);color:var(--deep);overflow:hidden}
+.ticker .lbl{flex:none;height:100%;display:flex;align-items:center;padding:0 28px;background:var(--bronze);color:#fff;font-family:Amiri,serif;font-size:30px;font-weight:700;z-index:1}
+.ticker .track{display:flex;white-space:nowrap;animation:marquee var(--mq,60s) linear infinite;font-size:27px;font-weight:600}
+.ticker .track span{padding-right:56px}
+@keyframes marquee{to{transform:translateX(-50%)}}
+.flag{position:absolute;left:44px;bottom:92px;z-index:5;font-size:14px;letter-spacing:.1em;text-transform:uppercase;background:#B07A12;color:#fff;border-radius:6px;padding:5px 10px}
+.ann{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,30,18,.74);opacity:0;pointer-events:none;transition:opacity .5s;z-index:20}
+.ann.on{opacity:1}
+.ann-card{width:1160px;text-align:center;background:var(--forest);border:3px solid var(--gold);border-radius:30px;padding:52px 64px 56px;transform:scale(.93);transition:transform .6s cubic-bezier(.2,1.4,.4,1);position:relative;overflow:hidden}
+.ann.on .ann-card{transform:none}
+.ann-card .ar{font-family:Amiri,serif;font-weight:700;font-size:56px;color:var(--gsoft);line-height:1.3}
+.ann-card .k{font-size:20px;letter-spacing:.24em;text-transform:uppercase;color:var(--gsoft)}
+.ann-card .who{font-size:94px;font-weight:700;line-height:1.05;margin:20px 0 12px;overflow-wrap:anywhere}
+.ann-card .what{font-size:28px}
+.ann-card .what b{color:var(--gsoft)}
+.ann-card .note{margin-top:16px;font-style:italic;font-size:26px;color:var(--muted)}
+.ctrl{position:fixed;right:12px;top:12px;display:flex;gap:6px;z-index:40;transition:opacity .4s}
+.ctrl.idle{opacity:0;pointer-events:none}
+.ctrl button{font:13px Poppins,Arial,sans-serif;border:1px solid var(--dl);background:rgba(18,59,27,.94);color:#fff;padding:7px 11px;border-radius:8px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}.belt.run,.ticker .track{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <div class="lock"><div class="logo">LOGO</div><div><b>Masjid Al-Abdul Razak</b><i>Masjid Pilihan Ulama'</i></div></div>
+    <div class="mid-h"><div class="ar">رَمَضَانُ كَرِيمٌ</div><h1 id="tDay">Ramadan Infaq 1448H</h1><p id="tDate"></p></div>
+    <div class="total"><small>Total infaq collected</small><div class="row"><strong id="tTotal">$0</strong><span class="of" id="tOf"></span></div><div class="bar"><i id="tBar" style="width:0"></i></div></div>
+  </header>
+  <main class="mid">
+    <section class="scenes">
+      <div class="tabs" id="tabs"></div>
+      <div class="scene" data-s="0"><h2 id="s0t"></h2><p class="sub" id="s0s"></p><div class="today" id="s0g"></div></div>
+      <div class="scene" data-s="1"><h2>All donors · <em>Days 1–15</em></h2><p class="sub">Rows move so every name gets its turn.</p><div class="board" id="s1g"></div></div>
+      <div class="scene" data-s="2"><h2>All donors · <em>Days 16–30</em></h2><p class="sub">The last 10 nights have more slots.</p><div class="board" id="s2g"></div></div>
+      <div class="scene" data-s="3"><h2>Slots still <em>open</em></h2><p class="sub" id="s3s"></p><div class="left" id="s3g"></div></div>
+    </section>
+    <aside class="side">
+      <div class="qr-card"><div class="qr" id="qr"></div><div><h3>Scan to book your slot</h3><p>Pick a day and an open slot, pay by PayNow, and your name appears here within seconds.</p></div></div>
+      <div class="legend" id="legend"></div>
+      <div class="feed"><h4><span class="dot" id="dot"></span><span id="feedT">Latest infaq</span></h4><ul id="feed"></ul></div>
+    </aside>
+  </main>
+  <footer class="ticker"><div class="lbl">جَزَاكَ ٱللَّهُ خَيْرًا</div><div class="track" id="track"></div></footer>
+  <div class="flag" id="flag" hidden>Test mode · not real donations</div>
+  <div class="ann" id="ann" aria-live="polite"><div class="ann-card"><div class="ar">جَزَاكَ ٱللَّهُ خَيْرًا</div><div class="k">Jazakallahu khairan</div><div class="who" id="annWho"></div><div class="what" id="annWhat"></div><div class="note" id="annNote" hidden></div></div></div>
+</div>
+<div class="ctrl" id="ctrl"><button id="cPrev">◀ Day</button><button id="cNext">Day ▶</button><button id="cToday">Today</button><button id="cFull">Full screen</button></div>
+<script>
+var API = "https://www.alabdulrazak.com/_functions/";
+
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+var money = function(n){ return "$" + Math.round(n).toLocaleString("en-SG"); };
+var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], DAYN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+var tc = function(a){ return "var(--t" + a + ")"; };
+var B = null, seen = null, viewDay = 0, manualDay = false, failures = 0;
+function fit(){ var s = Math.min(innerWidth/1920, innerHeight/1080); $("stage").style.transform = "translate(-50%,-50%) scale(" + s + ")"; }
+addEventListener("resize", fit); fit();
+function dateOf(d){ var t = new Date(Date.parse(B.startDate + "T00:00:00+08:00") + (d-1)*864e5 + 8*3600e3); return DAYN[t.getUTCDay()] + ", " + t.getUTCDate() + " " + MON[t.getUTCMonth()] + " " + t.getUTCFullYear(); }
+function ago(ts){ var m = Math.round((B.serverTime - ts)/6e4); if (m < 1) return "just now"; if (m < 60) return m + " min ago"; var h = Math.round(m/60); return h < 24 ? h + " hr ago" : Math.round(h/24) + " d ago"; }
+function setOnce(el, html){ if (el.dataset.sig !== html){ el.dataset.sig = html; el.innerHTML = html; } }
+
+function render(){
+  if (!B) return;
+  if (!manualDay) viewDay = B.today >= 1 && B.today <= 30 ? B.today : 1;
+  var d = viewDay, day = B.days[d-1];
+  $("tDay").textContent = "Day " + d + " · Ramadan 1448H";
+  $("tDate").textContent = dateOf(d) + (B.today >= 1 && B.today <= 30 ? "" : "  ·  preview");
+  $("tTotal").textContent = money(B.total);
+  $("tOf").textContent = "of " + money(B.target) + " · " + B.count + " of " + B.slotCount + " slots";
+  $("tBar").style.width = Math.min(100, B.total / B.target * 100) + "%";
+  $("flag").hidden = B.mode === "live";
+  var filled = day.slots.filter(function(s){ return s.s === "p"; }).length, n = day.slots.length;
+  $("s0t").innerHTML = "Today's donors · <em>Day " + d + "</em>" + (d > 20 ? " · last 10 nights" : "");
+  $("s0s").textContent = filled < n ? filled + " of " + n + " slots filled. Scan the QR code to take one of the " + (n - filled) + " open slots." : "All " + n + " slots are filled. Jazakallahu khairan.";
+  var cols = n > 16 ? 8 : 5, rows = Math.ceil(n / cols), g = $("s0g");
+  g.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))"; g.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))"; g.style.setProperty("--fs", n > 16 ? "19px" : "24px");
+  setOnce(g, day.slots.map(function(s){
+    var h = '<div class="h">$' + s.a + '<span>' + s.k.replace(/-/g,"·") + '</span></div>';
+    if (s.s === "o") return '<div class="tt o" style="--c:' + tc(s.a) + '">' + h + '<div class="b">Open</div></div>';
+    if (s.s === "h") return '<div class="tt h2" style="--c:' + tc(s.a) + '">' + h + '<div class="b"><div class="nm">Reserved…</div></div></div>';
+    return '<div class="tt' + (s.k === freshKey ? " fresh" : "") + '" style="--c:' + tc(s.a) + '">' + h + '<div class="b"><div class="nm">' + esc(s.n) + '</div></div></div>';
+  }).join(""));
+  mountBoard($("s1g"), rows15(1, 15));
+  mountBoard($("s2g"), rows15(16, 30));
+  var openTotal = 0;
+  setOnce($("s3g"), B.days.map(function(x){
+    var o = x.slots.filter(function(s){ return s.s === "o"; }).length, past = B.today >= 1 && x.day < B.today; if (!past) openTotal += o;
+    return '<div class="lc' + (x.day > 20 ? " l10" : "") + (x.day === d ? " now" : "") + '"' + (past ? ' style="opacity:.35"' : "") + '><b>' + x.day + '</b><span>' + (past ? "done" : o ? o + " open" : "full") + '</span><div class="m"><i style="width:' + Math.round((x.slots.length - o) / x.slots.length * 100) + '%"></i></div></div>';
+  }).join(""));
+  $("s3s").textContent = openTotal + " slots still open across the coming days. Gold-edged days are the last 10 nights.";
+  var tiers = []; B.days.forEach(function(x){ x.slots.forEach(function(s){ if (tiers.indexOf(s.a) < 0) tiers.push(s.a); }); });
+  setOnce($("legend"), tiers.sort(function(a,b){ return a-b; }).map(function(a){ return '<span style="--c:' + tc(a) + '">$' + a + '</span>'; }).join("") + '<span style="--c:transparent">dashed = open slot</span>');
+  setOnce($("feed"), B.recent.slice(0, 7).map(function(r){ return '<li><b>' + esc(r.n) + '</b><span class="amt" style="--c:' + tc(r.a) + '">' + money(r.a) + '</span><small>Day ' + r.day + '</small><time>' + ago(r.at) + '</time></li>'; }).join("") || '<li><b>Waiting for the first donation</b></li>');
+  var tn = day.slots.filter(function(s){ return s.s === "p"; }).map(function(s){ return esc(s.n) + " · " + money(s.a); });
+  var items = (tn.length ? tn : ["May your infaq be a source of barakah and goodness"]).map(function(x){ return "<span>✦ " + x + "</span>"; }).join("");
+  var tr = $("track"); if (tr.dataset.sig !== items){ tr.dataset.sig = items; tr.innerHTML = items + items; tr.style.setProperty("--mq", Math.max(30, tn.length * 5) + "s"); }
+}
+function rows15(from, to){
+  var h = "";
+  for (var k = from; k <= to; k++){
+    var x = B.days[k-1], n = x.slots.filter(function(s){ return s.s === "p"; }).length;
+    var chips = x.slots.map(function(s){
+      if (s.s === "o") return '<span class="chip o" style="--c:' + tc(s.a) + '">$' + s.a + '</span>';
+      if (s.s === "h") return '<span class="chip h2" style="--c:' + tc(s.a) + '">Reserved…</span>';
+      return '<span class="chip" style="--c:' + tc(s.a) + '">' + esc(s.n) + ' <b>$' + s.a + '</b></span>';
+    }).join("");
+    h += '<div class="brow' + (k === viewDay ? " now" : "") + '"><span class="d">Day ' + k + '<i>' + n + '/' + x.slots.length + '</i></span><div class="chips"><div class="belt" data-seg="' + encodeURIComponent(chips) + '"></div></div></div>';
+  }
+  return h;
+}
+function mountBoard(el, html){
+  if (el.dataset.sig === html) return;
+  el.dataset.sig = html; el.innerHTML = html;
+  el.querySelectorAll(".belt").forEach(function(b, i){
+    var seg = decodeURIComponent(b.dataset.seg); b.innerHTML = seg;
+    if (b.scrollWidth > b.parentElement.clientWidth - 8){
+      b.innerHTML = seg + '<span class="gap"></span>' + seg + '<span class="gap"></span>';
+      var secs = (b.scrollWidth / 2) / 55;
+      b.style.setProperty("--bd", secs + "s"); b.style.setProperty("--bdl", (-(i * 2.3) % secs) + "s"); b.classList.add("run");
+    }
+  });
+}
+var SCENES = [{k:"Today",dur:20},{k:"Days 1–15",dur:24},{k:"Days 16–30",dur:24},{k:"Open slots",dur:12}], sceneIx = 0, sceneT = null, freshKey = "";
+function showScene(i){
+  sceneIx = i;
+  document.querySelectorAll(".scene").forEach(function(s){ s.classList.toggle("on", +s.dataset.s === i); });
+  $("tabs").innerHTML = SCENES.map(function(s, j){ return '<span class="' + (j === i ? "on" : "") + '" style="--dur:' + s.dur + 's">' + s.k + '</span>'; }).join("");
+  clearTimeout(sceneT); sceneT = setTimeout(function(){ showScene((i + 1) % SCENES.length); }, SCENES[i].dur * 1000);
+}
+var queue = [], busy = false;
+function nextAnn(){
+  var r = queue.shift(); if (!r){ busy = false; return; }
+  busy = true;
+  $("annWho").textContent = r.n;
+  $("annWhat").innerHTML = "has donated <b>" + money(r.a) + "</b> for Day " + r.day + " of Ramadan";
+  $("annNote").hidden = !r.note; $("annNote").textContent = r.note ? "“" + r.note + "”" : "";
+  freshKey = r.k;
+  if (r.day === viewDay && sceneIx !== 0) showScene(0);
+  render();
+  $("ann").classList.add("on");
+  setTimeout(function(){ $("ann").classList.remove("on"); setTimeout(nextAnn, 900); }, 7000);
+}
+function poll(){
+  fetch(API + "infaqBoard", { cache: "no-store" }).then(function(r){ return r.json(); }).then(function(b){
+    if (!b || !b.days) throw new Error("bad");
+    failures = 0; $("dot").classList.remove("off"); $("feedT").textContent = "Latest infaq";
+    if (seen){ b.recent.slice().reverse().forEach(function(r){ if (!seen[r.ref] && b.serverTime - r.at < 10 * 60e3) queue.push(r); }); }
+    seen = {}; b.recent.forEach(function(r){ seen[r.ref] = 1; });
+    var first = !B; B = b;
+    if (first) drawQR();
+    render();
+    if (queue.length && !busy) nextAnn();
+  }).catch(function(){ if (++failures >= 3){ $("dot").classList.add("off"); $("feedT").textContent = "Reconnecting…"; } })
+    .then(function(){ setTimeout(poll, 5000); });
+}
+function drawQR(){ var box = $("qr"); box.innerHTML = ""; try { new QRCode(box, { text: B.qrUrl || "https://www.alabdulrazak.com/ramadan", width: 168, height: 168, colorDark: "#123B1B", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); } catch(_) { box.textContent = "QR"; } }
+var idleT; function wake(){ $("ctrl").classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(function(){ $("ctrl").classList.add("idle"); }, 3500); }
+addEventListener("pointermove", wake); addEventListener("keydown", wake); wake();
+$("cPrev").onclick = function(){ manualDay = true; viewDay = Math.max(1, viewDay - 1); render(); showScene(0); };
+$("cNext").onclick = function(){ manualDay = true; viewDay = Math.min(30, viewDay + 1); render(); showScene(0); };
+$("cToday").onclick = function(){ manualDay = false; render(); showScene(0); };
+$("cFull").onclick = function(){ try { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); } catch(_){} try { navigator.wakeLock && navigator.wakeLock.request("screen"); } catch(_){} };
+showScene(0); poll();
+if (document.fonts) document.fonts.ready.then(function(){ ["s1g","s2g"].forEach(function(id){ $(id).dataset.sig = ""; }); render(); });
+})();
+</script>
+</body>
+</html>

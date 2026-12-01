@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Infaq admin · Masjid Al-Abdul Razak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+<style>
+:root{--canvas:#FFFFFF;--maar:#0A9343;--forest:#1E5B3F;--pine:#123B1B;--navy:#092E6E;--gold:#C9A24B;--bronze:#8A5A24;--cream:#F7F1E3;--sand:#EDE3CC;--line:#DDD0B4;--ink:#1C2420;--body:#333840;--muted:#5B6159;--danger:#A3392E;--t100:#1E5B3F;--t250:#D9922B;--t300:#092E6E;--t400:#8A5A24;--t500:#0A9343}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 Poppins,"Helvetica Neue",Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.bar{border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:5}
+.bar .in{max-width:1240px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bar h1{margin:0;font-size:18px;font-weight:500;color:var(--pine);flex:1;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.logo{width:30px;height:30px;background:var(--maar);color:#fff;display:grid;place-items:center;font-size:7px;font-weight:600;letter-spacing:.1em}
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-left)) 64px;display:flex;flex-direction:column;gap:16px}
+.tag{display:inline-block;font-size:11px;font-weight:500;letter-spacing:.04em;border-radius:6px;padding:3px 8px;white-space:nowrap}
+.p-paid,.p-unplaced{background:#DCEFE2;color:var(--forest)}.p-held{background:#FBEBD0;color:#7A4E10}.p-review{background:#F6DADA;color:#7B1F17}.p-unplaced{background:#F6DADA;color:#7B1F17}.p-released,.p-cancelled,.p-error{background:#EEECE7;color:#55584F}
+.p-sandbox{background:#FBE3A6;color:#5C4108}.p-live{background:var(--forest);color:#fff}.p-open{background:#DCEFE2;color:var(--forest)}.p-closed{background:#EEECE7;color:#55584F}.p-new{background:var(--gold);color:var(--pine)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:18px;font-weight:500;color:var(--navy)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stats div{background:var(--cream);border-radius:10px;padding:16px 18px}
+.stats div.dark{background:var(--forest);color:#fff}
+.stats b{display:block;font-size:26px;font-weight:500;color:var(--navy);font-variant-numeric:tabular-nums;line-height:1.2}
+.stats .dark b{color:#fff}
+.stats span{font-size:12px;color:var(--muted)}
+.stats .dark span{color:rgba(255,255,255,.8)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:2px solid transparent;background:none;padding:10px 14px;color:var(--body);margin-bottom:-1px}
+.tabs button.sel{border-bottom-color:var(--pine);color:var(--pine);font-weight:500}
+.tabs .cnt{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:var(--gold);color:var(--pine);font-size:11px;font-weight:600;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text],input[type=password],input[type=email],input[type=date],select{border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 12px;color:var(--ink);min-width:0;min-height:40px}
+input:focus,select:focus{border-color:var(--forest);outline:2px solid rgba(30,91,63,.25)}
+.btn{border:0;border-radius:12px;padding:10px 18px;background:var(--pine);color:#fff;font-weight:500;min-height:40px}
+.btn.line{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.warn{background:var(--danger)}
+.btn.sm{padding:6px 12px;min-height:32px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:1080px;font-size:13px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--cream);position:sticky;top:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+td code,.feed code,.stk code{font-weight:600;color:var(--bronze);font-size:12px}
+td small{color:var(--muted)}
+td .acts{display:flex;flex-wrap:wrap;gap:4px}
+td .acts button{font-size:12px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 8px}
+td .acts button.arm{background:var(--danger);border-color:var(--danger);color:#fff}
+.feed{display:flex;flex-direction:column;gap:8px}
+.ev{display:grid;grid-template-columns:96px 1fr auto;gap:16px;align-items:center;border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:12px 16px;background:#fff}
+.ev.new{background:#FFFBEF;border-color:var(--gold);border-left-color:var(--c)}
+.ev.dim{opacity:.6}
+.ev .when{font-size:12px;color:var(--muted);line-height:1.3}
+.ev .when b{display:block;font-size:20px;font-weight:500;color:var(--ink)}
+.ev .who b{font-size:16px;font-weight:500;overflow-wrap:anywhere}
+.ev .who small{display:block;color:var(--muted)}
+.ev .what{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.hint{font-size:12px;font-weight:500}
+.hint.go{color:var(--forest)}.hint.wait{color:#7A4E10}.hint.done{color:var(--muted)}
+.stk{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:10px 14px}
+.stk b{font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.stk small{display:block;color:var(--muted)}
+.task{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--danger)}
+.msg{border-radius:10px;padding:10px 14px;font-size:13px}
+.msg.e{background:#F6E3DF;border:1px solid #E2B8B0;color:#6B241C}
+.msg.i{background:#E6F2EA;border:1px solid #B8D8C2;color:var(--pine)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500;color:var(--ink)}
+label.f small{font-weight:400;color:var(--muted)}
+.login{max-width:400px;margin:12vh auto 0}
+.muted{color:var(--muted)}
+.mail{font-size:12px}
+.mail.ok{color:var(--forest)}.mail.bad{color:var(--danger)}
+@media (max-width:640px){.ev{grid-template-columns:1fr;gap:6px}.ev .what{align-items:flex-start;text-align:left}.stk{grid-template-columns:80px 1fr}.stk .btn{grid-column:1/-1}}
+@media print{.bar,.tabs,.stats,.noprint,.btn{display:none!important}.wrap{padding:0}.stk,.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var API = "https://www.alabdulrazak.com/_functions/";
+
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+var money = function(n){ return "$" + Number(n || 0).toLocaleString("en-SG"); };
+var store = { get: function(k){ try { return localStorage.getItem(k); } catch(_){ return null; } }, set: function(k, v){ try { localStorage.setItem(k, v); } catch(_){} } };
+var key = ""; try { key = sessionStorage.getItem("infaq.admin") || ""; } catch(_){}
+var seenAt = Number(store.get("infaq.seenAt")) || (Date.now() - 3600e3);
+var S = { tab: "live", rows: [], cfg: null, board: null, f: { q: "", status: "active", day: "" }, dq: "", armed: "", msg: "", err: "", chime: store.get("infaq.chime") === "1", knownPaid: null, testRes: null,
+  man: { day: 1, slot: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: "cash", bankRef: "", note: "" }, editing: "", moving: "" };
+var STATUS = { held: "Waiting for payment", paid: "Paid", review: "Needs review", unplaced: "Paid, no slot", released: "Released", cancelled: "Cancelled", error: "Error" };
+
+function api(body){
+  return fetch(API + "infaqAdminApi", { method: "POST", headers: { "Content-Type": "application/json", "x-infaq-key": key }, body: JSON.stringify(body) })
+    .then(function(r){ return r.json().then(function(j){ if (r.status === 401) { throw { passcode: true }; } return j; }); });
+}
+function login(err){
+  $("app").innerHTML = '<div class="wrap"><div class="card login"><h2>Infaq admin</h2><p class="muted" style="margin:0">Enter the admin passcode.</p>' + (err ? '<div class="msg e">' + esc(err) + '</div>' : "") + '<input type="password" id="pk" autocomplete="current-password" aria-label="Passcode"><button class="btn" id="go">Sign in</button></div></div>';
+  $("pk").focus();
+  var go = function(){ key = $("pk").value; $("go").disabled = true; refresh().then(function(){ try { sessionStorage.setItem("infaq.admin", key); } catch(_){} }); };
+  $("go").onclick = go; $("pk").onkeydown = function(e){ if (e.key === "Enter") go(); };
+}
+function refresh(){
+  return Promise.all([api({ action: "list" }), fetch(API + "infaqBoard", { cache: "no-store" }).then(function(r){ return r.json(); })])
+    .then(function(res){ if (res[0].error) throw res[0]; S.rows = res[0].rows; S.cfg = res[0].cfg; S.board = res[1]; checkNew(); render(); })
+    .catch(function(e){ if (e && e.passcode){ key = ""; try { sessionStorage.removeItem("infaq.admin"); } catch(_){} login("Wrong passcode."); } else { S.err = "Couldn't load bookings. Check the connection and try again."; if (S.cfg) render(); else $("app").innerHTML = '<div class="wrap"><div class="msg e">' + S.err + '</div></div>'; } });
+}
+function act(body, okMsg){
+  S.err = ""; S.msg = "";
+  return api(body).then(function(r){
+    if (r.error){ S.err = ({ taken: "That slot is already taken.", amount: "You can only move a booking to a slot of the same amount.", invalid: "Check the details and try again.", notfound: "Booking not found.", notemplate: "Add the Triggered Email ID first.", noaddress: "Add at least one office email first." })[r.error] || "That didn't work: " + r.error; render(); return r; }
+    S.msg = okMsg || ""; return refresh().then(function(){ return r; });
+  }).catch(function(e){ if (e && e.passcode) return login("Session expired. Sign in again."); S.err = "No connection."; render(); });
+}
+function slotsOf(day){ return S.board ? S.board.days[day-1].slots : []; }
+function isPaid(b){ return b.status === "paid" || b.status === "unplaced"; }
+function evTime(b){ var p = b.paidAt ? new Date(b.paidAt).getTime() : 0; return Math.max(p, Number(b.createdAtMs) || 0); }
+function ago(t){ var s = Math.max(0, (Date.now() - t) / 1000); if (s < 60) return "just now"; if (s < 3600) return Math.floor(s/60) + " min ago"; if (s < 86400) return Math.floor(s/3600) + " h ago"; return Math.floor(s/86400) + " d ago"; }
+function clock(t){ var d = new Date(t); return d.toLocaleTimeString("en-SG", { hour: "numeric", minute: "2-digit" }); }
+function nameOf(b){ return b.anonymous ? "Hamba Allah" : (b.displayName || "Hamba Allah"); }
+function slotTxt(k){ return String(k || "").replace(/-/g, "·"); }
+function needsSticker(b){ return (b.status === "paid" && !b.sticker) || (b.status === "cancelled" && b.stickerTask === "remove"); }
+function newCount(){ return S.rows.filter(function(b){ return isPaid(b) && evTime(b) > seenAt; }).length; }
+
+// Chime + tab title when a new payment arrives.
+function checkNew(){
+  var ids = S.rows.filter(isPaid).map(function(b){ return b._id; });
+  if (S.knownPaid){ var fresh = ids.filter(function(id){ return S.knownPaid.indexOf(id) < 0; }); if (fresh.length && S.chime) chime(); }
+  S.knownPaid = ids;
+  var n = newCount(); document.title = (n ? "(" + n + ") " : "") + "Infaq admin";
+}
+var actx = null;
+function chime(){
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); [660, 880].forEach(function(f, i){ var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.connect(g); g.connect(actx.destination); var t = actx.currentTime + i * 0.18; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.start(t); o.stop(t + 0.4); }); } catch(_){}
+}
+
+function render(){
+  if (!S.cfg) return;
+  var paid = S.rows.filter(isPaid);
+  var collected = paid.reduce(function(t, b){ return t + Number(b.amountPaid || b.amount); }, 0);
+  var unrec = paid.filter(function(b){ return !b.reconciled; }).length;
+  var tasks = S.rows.filter(needsSticker);
+  var waiting = S.rows.filter(function(b){ return b.status === "held" && Number(b.holdUntil) > Date.now(); }).length;
+  var donors = donorList().length;
+  var attention = S.rows.filter(function(b){ return b.status === "review" || b.status === "unplaced"; });
+  var nNew = newCount();
+  var h = '<div class="bar"><div class="in"><h1><span class="logo">LOGO</span>Infaq admin</h1><span class="tag p-' + S.cfg.mode + '">' + (S.cfg.mode === "live" ? "Live payments" : "Test mode") + '</span><span class="tag p-' + (S.cfg.open ? "open" : "closed") + '">' + (S.cfg.open ? "Bookings open" : "Bookings closed") + '</span><button class="btn line sm" id="rf">Refresh</button></div></div><div class="wrap">';
+  if (S.msg) h += '<div class="msg i">' + esc(S.msg) + '</div>';
+  if (S.err) h += '<div class="msg e" role="alert">' + esc(S.err) + '</div>';
+  if (attention.length) h += '<div class="msg e">' + attention.length + ' booking(s) need attention: ' + attention.map(function(b){ return esc(b._id) + " (" + esc(STATUS[b.status] || b.status) + ")"; }).join(", ") + '. See the admin note in Bookings.</div>';
+  h += '<div class="stats"><div class="dark"><b>' + money(collected) + '</b><span>collected of ' + money(S.board.target) + '</span></div><div><b>' + paid.length + ' / ' + S.board.slotCount + '</b><span>slots paid</span></div><div><b>' + donors + '</b><span>donors</span></div><div><b>' + tasks.length + '</b><span>stickers to do</span></div><div><b>' + waiting + '</b><span>waiting for payment now</span></div><div><b>' + unrec + '</b><span>paid, not yet reconciled</span></div></div>';
+  var tabs = [["live", "Just in", nNew], ["stickers", "Sticker tasks", tasks.length], ["bookings", "Bookings"], ["donors", "Donors"], ["manual", "Add cash / bank"], ["settings", "Settings, email & export"]];
+  h += '<div class="tabs" id="tabs" role="tablist">' + tabs.map(function(t){ return '<button role="tab" data-t="' + t[0] + '" class="' + (S.tab === t[0] ? "sel" : "") + '">' + t[1] + (t[2] ? '<span class="cnt">' + t[2] + '</span>' : "") + '</button>'; }).join("") + '</div>';
+  h += ({ live: liveTab, stickers: function(){ return stickersTab(tasks); }, bookings: bookingsTab, donors: donorsTab, manual: manualTab, settings: settingsTab })[S.tab]();
+  h += '</div>';
+  $("app").innerHTML = h;
+  $("rf").onclick = function(){ S.msg = ""; S.err = ""; refresh(); };
+  $("tabs").onclick = function(e){ var b = e.target.closest("[data-t]"); if (b){ S.tab = b.dataset.t; S.armed = ""; S.editing = ""; S.moving = ""; S.msg = ""; S.err = ""; render(); } };
+  wire();
+}
+
+// ---------- Just in ----------
+function liveTab(){
+  var list = S.rows.filter(function(b){ return b.status !== "error"; }).slice().sort(function(a, b){ return evTime(b) - evTime(a); }).slice(0, 60);
+  var h = '<div class="row noprint"><span class="muted" style="flex:1">Newest first. Refreshes every 15 seconds. Only put up a sticker once a booking shows <b>Paid</b>.</span><button class="btn line sm" id="chime">' + (S.chime ? "Sound on" : "Sound off") + '</button><button class="btn line sm" id="seen"' + (newCount() ? "" : " disabled") + '>Mark all as seen</button></div>';
+  if (!list.length) return h + '<div class="card"><p class="muted" style="margin:0">No bookings yet. New ones appear here as soon as someone books.</p></div>';
+  h += '<div class="feed">' + list.map(function(b){
+    var t = evTime(b), fresh = isPaid(b) && t > seenAt, hint, btn = "";
+    if (isPaid(b)){
+      if (b.status === "unplaced") hint = '<span class="hint wait">Paid but no slot. See Bookings</span>';
+      else if (b.sticker) hint = '<span class="hint done">Sticker up</span>';
+      else { hint = '<span class="hint go">Put up sticker at ' + esc(slotTxt(b.slotKey)) + '</span>'; btn = '<button class="btn sm" data-stk="' + esc(b._id) + '">Sticker done</button>'; }
+    } else if (b.status === "held"){
+      var left = Math.round((Number(b.holdUntil) - Date.now()) / 60000);
+      hint = '<span class="hint wait">' + (left > 0 ? "Paying now, don't sticker yet (" + left + " min left)" : "Hold ended, checking with HitPay") + '</span>';
+    } else if (b.status === "cancelled" && b.stickerTask === "remove"){
+      hint = '<span class="hint wait">Released. Remove sticker</span>'; btn = '<button class="btn sm" data-stk="' + esc(b._id) + '">Removed</button>';
+    } else hint = "";
+    var dim = !isPaid(b) && b.status !== "held" && !btn;
+    return '<div class="ev' + (fresh ? " new" : "") + (dim ? " dim" : "") + '" style="--c:var(--t' + b.amount + ')"><div class="when"><b>' + clock(t) + '</b>' + ago(t) + '</div>' +
+      '<div class="who">' + (fresh ? '<span class="tag p-new">New</span> ' : "") + '<b>' + esc(nameOf(b)) + '</b><small>' + money(b.amount) + ' · Day ' + b.day + ' · <code>' + esc(slotTxt(b.slotKey)) + '</code> · ' + esc(b.donorName || "") + (b.email ? " · " + esc(b.email) : "") + '</small>' + (b.note ? '<small>“' + esc(b.note) + '”</small>' : "") + '</div>' +
+      '<div class="what"><span class="tag p-' + esc(b.status) + '">' + esc(STATUS[b.status] || b.status) + '</span>' + hint + btn + '</div></div>';
+  }).join("") + '</div>';
+  return h;
+}
+
+// ---------- Sticker tasks ----------
+function stickersTab(tasks){
+  if (!tasks.length) return '<div class="card"><p class="muted" style="margin:0">No sticker tasks. New paid names, name changes, moves and releases show up here, grouped by day, with the slot to use.</p></div>';
+  var byDay = {};
+  tasks.forEach(function(b){ (byDay[b.day] = byDay[b.day] || []).push(b); });
+  return '<div class="row noprint"><span class="muted" style="flex:1">Print this list for the volunteers, or tick each one off on a phone.</span><button class="btn line sm" id="print">Print list</button></div>' +
+    Object.keys(byDay).sort(function(a, b){ return a - b; }).map(function(d){
+    return '<div class="card"><h2>Day ' + d + '</h2>' + byDay[d].sort(function(a, b){ return String(a.slotKey).localeCompare(String(b.slotKey), undefined, { numeric: true }); }).map(function(b){
+      var task = b.status === "cancelled" ? "Remove sticker" : b.stickerTask === "replace" ? "Replace sticker (name changed)" : /^move from/.test(b.stickerTask || "") ? "Move sticker " + slotTxt(b.stickerTask) : "Put up new sticker";
+      return '<div class="stk" style="--c:var(--t' + b.amount + ')"><code>' + esc(slotTxt(b.slotKey)) + '</code><div><span class="task">' + task + '</span><b style="display:block">' + esc(nameOf(b)) + '</b><small>' + money(b.amount) + ' · ' + esc(b._id) + '</small></div><button class="btn sm" data-stk="' + esc(b._id) + '">Done</button></div>';
+    }).join("") + '</div>';
+  }).join("");
+}
+
+// ---------- Bookings ----------
+function mailCell(b){
+  if (!isPaid(b)) return "";
+  var s = b.emailStatus || "", cls = /failed/.test(s) ? "bad" : /sent/.test(s) ? "ok" : "";
+  return '<span class="mail ' + cls + '">' + esc(s || "Not sent") + '</span><div class="acts" style="margin-top:4px"><button data-mail="' + esc(b._id) + '">' + (s && /sent/.test(s) ? "Resend" : "Send") + '</button></div>';
+}
+function bookingsTab(){
+  var f = S.f, q = f.q.trim().toLowerCase();
+  var list = S.rows.filter(function(b){
+    if (f.status === "active" && !/paid|held|review|unplaced/.test(b.status)) return false;
+    if (f.status !== "active" && f.status !== "all" && b.status !== f.status) return false;
+    if (f.day && String(b.day) !== f.day) return false;
+    if (q && [b._id, b.displayName, b.donorName, b.email, b.phone, b.bankRef, b.hitpayRequestId, b.hitpayPaymentId].join(" ").toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  var h = '<div class="row"><input type="text" id="fq" placeholder="Search name, email, reference, HitPay ID" value="' + esc(f.q) + '" style="flex:1;min-width:220px" aria-label="Search"><select id="fs" aria-label="Status">' + [["active","Paid + pending"],["all","All"],["paid","Paid"],["held","Waiting for payment"],["review","Needs review"],["unplaced","Paid, no slot"],["released","Released"],["cancelled","Cancelled"],["error","Error"]].map(function(o){ return '<option value="' + o[0] + '"' + (f.status === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select><select id="fd" aria-label="Day"><option value="">All days</option>' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (f.day === String(i+1) ? " selected" : "") + '>Day ' + (i+1) + '</option>'; }).join("") + '</select><span class="muted">' + list.length + ' shown</span></div>';
+  h += '<div class="tbl"><table><thead><tr><th>Ref / slot</th><th>Name on board</th><th>Donor</th><th>Amount</th><th>Status</th><th>Payment</th><th>Email</th><th>Reconciled</th><th>Actions</th></tr></thead><tbody>';
+  h += list.map(function(b){
+    var paidRow = isPaid(b);
+    var name = b.anonymous ? "Hamba Allah" + (b.displayName ? ' <small>(' + esc(b.displayName) + ')</small>' : "") : esc(b.displayName);
+    if (S.editing === b._id) name = '<input type="text" id="en" maxlength="32" value="' + esc(b.displayName) + '" style="width:160px"><label style="display:block;font-size:12px"><input type="checkbox" id="ea"' + (b.anonymous ? " checked" : "") + '> Hamba Allah</label><button class="btn sm" data-save="' + esc(b._id) + '" style="margin-top:4px">Save</button>';
+    var move = "";
+    if (S.moving === b._id){
+      var opts = slotsOf(b.day).filter(function(s){ return s.s === "o" && s.a === b.amount; });
+      move = '<div style="margin-top:6px"><select id="mv">' + opts.map(function(s){ return '<option value="' + s.k + '">' + slotTxt(s.k) + '</option>'; }).join("") + '</select> <input type="text" id="mvd" placeholder="or other day #" style="width:110px"> <button data-mvgo="' + esc(b._id) + '" class="btn sm">Move</button></div>';
+    }
+    return '<tr><td><code>' + esc(b._id) + '</code><br><small>Day ' + b.day + ' · ' + esc(slotTxt(b.slotKey)) + '</small></td>' +
+      '<td>' + name + (b.note ? '<br><small>“' + esc(b.note) + '”</small>' : "") + '</td>' +
+      '<td>' + esc(b.donorName || "") + '<br><small>' + esc(b.email || "") + (b.phone ? " · " + esc(b.phone) : "") + '</small></td>' +
+      '<td class="num">' + money(b.amount) + (b.amountPaid && Number(b.amountPaid) !== Number(b.amount) ? '<br><small>paid ' + money(b.amountPaid) + '</small>' : "") + '</td>' +
+      '<td><span class="tag p-' + esc(b.status) + '">' + esc(STATUS[b.status] || b.status) + '</span>' + (b.adminNote ? '<br><small>' + esc(b.adminNote) + '</small>' : "") + '</td>' +
+      '<td><small>' + esc(b.source || "") + (b.method ? " · " + esc(b.method) : "") + '<br>' + esc(b.hitpayPaymentId || b.bankRef || "") + (b.paidAt ? '<br>' + esc(new Date(b.paidAt).toLocaleString("en-SG")) : "") + '</small></td>' +
+      '<td>' + mailCell(b) + '</td>' +
+      '<td>' + (paidRow ? '<label><input type="checkbox" data-rec="' + esc(b._id) + '"' + (b.reconciled ? " checked" : "") + '> Yes</label>' : "") + '</td>' +
+      '<td><div class="acts">' + (paidRow ? '<button data-edit="' + esc(b._id) + '">Edit name</button><button data-move="' + esc(b._id) + '">Move</button>' : "") + (b.status === "held" ? '<button data-rck="' + esc(b._id) + '">Check HitPay</button>' : "") + (/paid|held|unplaced|review/.test(b.status) ? '<button data-rel="' + esc(b._id) + '" class="' + (S.armed === b._id ? "arm" : "") + '">' + (S.armed === b._id ? "Confirm release" : "Release slot") + '</button>' : "") + '</div>' + move + '</td></tr>';
+  }).join("") + (list.length ? "" : '<tr><td colspan="9" class="muted">No bookings match.</td></tr>') + '</tbody></table></div>';
+  h += '<p class="muted" style="margin:0">Releasing a paid slot frees it on the board. Refund the donor in HitPay or by bank transfer separately.</p>';
+  return h;
+}
+
+// ---------- Donors ----------
+function donorList(){
+  var map = {};
+  S.rows.filter(isPaid).forEach(function(b){
+    var k = (b.email || "").toLowerCase() || ("name:" + (b.donorName || nameOf(b)).toLowerCase());
+    var d = map[k] = map[k] || { name: "", email: b.email || "", phone: "", total: 0, slots: [], names: [], last: 0 };
+    d.name = d.name || b.donorName || nameOf(b); d.phone = d.phone || b.phone || "";
+    d.total += Number(b.amountPaid || b.amount); d.slots.push(b); d.last = Math.max(d.last, evTime(b));
+    if (d.names.indexOf(nameOf(b)) < 0) d.names.push(nameOf(b));
+  });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){ return b.total - a.total || b.last - a.last; });
+}
+function donorsTab(){
+  var q = S.dq.trim().toLowerCase();
+  var list = donorList().filter(function(d){ return !q || [d.name, d.email, d.phone, d.names.join(" ")].join(" ").toLowerCase().indexOf(q) >= 0; });
+  var h = '<div class="row"><input type="text" id="dq" placeholder="Search donor name, email or phone" value="' + esc(S.dq) + '" style="flex:1;min-width:220px" aria-label="Search donors"><span class="muted">' + list.length + ' donors</span><button class="btn line sm" id="dcsv">Download donor list</button></div>';
+  h += '<div class="tbl"><table style="min-width:860px"><thead><tr><th>Donor</th><th>Contact</th><th>Total</th><th>Slots</th><th>Name(s) on board</th><th>Last paid</th></tr></thead><tbody>' + list.map(function(d){
+    return '<tr><td><b style="font-weight:500">' + esc(d.name) + '</b></td><td><small>' + esc(d.email || "No email") + (d.phone ? '<br>' + esc(d.phone) : "") + '</small></td><td class="num">' + money(d.total) + '</td><td>' + d.slots.map(function(b){ return '<span class="tag" style="background:var(--cream);margin:0 4px 4px 0">Day ' + b.day + ' · ' + money(b.amount) + '</span>'; }).join("") + '</td><td>' + esc(d.names.join(", ")) + '</td><td><small>' + esc(new Date(d.last).toLocaleString("en-SG")) + '</small></td></tr>';
+  }).join("") + (list.length ? "" : '<tr><td colspan="6" class="muted">No paid donors yet.</td></tr>') + '</tbody></table></div>';
+  return h;
+}
+function donorCsv(){
+  var cell = function(v){ var s = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  var lines = [["Donor","Email","Phone","Total (SGD)","Number of slots","Slots","Name(s) on board"].join(",")].concat(donorList().map(function(d){
+    return [d.name, d.email, d.phone, d.total, d.slots.length, d.slots.map(function(b){ return "Day " + b.day + " " + slotTxt(b.slotKey) + " $" + b.amount; }).join("; "), d.names.join("; ")].map(cell).join(",");
+  }));
+  download("﻿" + lines.join("\r\n"), "ramadan-infaq-1448h-donors-" + new Date().toISOString().slice(0,10) + ".csv");
+}
+function download(text, name){
+  var blob = new Blob([text], { type: "text/csv;charset=utf-8" }); var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+}
+
+// ---------- Manual entry ----------
+function manualTab(){
+  var m = S.man, open = slotsOf(m.day).filter(function(s){ return s.s === "o"; });
+  if (!open.some(function(s){ return s.k === m.slot; })) m.slot = open.length ? open[0].k : "";
+  return '<div class="card"><h2>Add a cash or bank-transfer donation</h2><p class="muted" style="margin:0">Use this when someone pays at the office or by bank transfer. The name goes on the TV and into Sticker tasks straight away, and the donor gets the receipt email if you add their email.</p><div class="grid2">' +
+    '<label class="f">Day<select id="m-day">' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (m.day === i+1 ? " selected" : "") + '>Day ' + (i+1) + '</option>'; }).join("") + '</select></label>' +
+    '<label class="f">Open slot<select id="m-slot">' + (open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === m.slot ? " selected" : "") + '>' + slotTxt(s.k) + ' · ' + money(s.a) + '</option>'; }).join("") || '<option value="">No open slots</option>') + '</select></label>' +
+    '<label class="f">Paid by<select id="m-source"><option value="cash"' + (m.source === "cash" ? " selected" : "") + '>Cash</option><option value="bank"' + (m.source === "bank" ? " selected" : "") + '>Bank transfer / PayNow to UEN</option></select></label>' +
+    '<label class="f">Bank or receipt reference<input type="text" id="m-bankRef" value="' + esc(m.bankRef) + '"></label>' +
+    '<label class="f">Name on board<input type="text" id="m-displayName" maxlength="32" value="' + esc(m.displayName) + '"></label>' +
+    '<label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="m-anonymous"' + (m.anonymous ? " checked" : "") + '> Show as Hamba Allah</label>' +
+    '<label class="f">Donor full name<input type="text" id="m-donorName" maxlength="80" value="' + esc(m.donorName) + '"></label>' +
+    '<label class="f">Email <small>Optional. Gets the receipt.</small><input type="email" id="m-email" maxlength="120" value="' + esc(m.email) + '"></label>' +
+    '<label class="f">Phone<input type="text" id="m-phone" maxlength="20" value="' + esc(m.phone) + '"></label>' +
+    '<label class="f">Dedication<input type="text" id="m-note" maxlength="60" value="' + esc(m.note) + '"></label>' +
+    '</div><button class="btn" id="m-add" style="align-self:flex-start"' + (m.slot ? "" : " disabled") + '>Add and show on TV</button></div>';
+}
+
+// ---------- Settings ----------
+function settingsTab(){
+  var c = S.cfg, em = c.email || { template: "", notifyTemplate: "", notify: [] };
+  var mailOk = !!em.template;
+  return '<div class="card"><h2>Confirmation emails</h2>' +
+    '<p style="margin:0">' + (mailOk ? '<span class="tag p-paid">On</span> Each paid booking sends a receipt to the donor and a copy to the office addresses below.' : '<span class="tag p-closed">Off</span> Add the Triggered Email ID to start sending receipts.') + '</p>' +
+    '<div class="grid2"><label class="f">Triggered Email ID <small>From Wix: Developer Tools, Triggered Emails, the email’s code snippet.</small><input type="text" id="e-tpl" value="' + esc(em.template) + '" placeholder="e.g. UxYz123"></label>' +
+    '<label class="f">Office copy goes to <small>Up to 5 addresses, separated by commas.</small><input type="text" id="e-notify" value="' + esc((em.notify || []).join(", ")) + '" placeholder="office@example.com"></label>' +
+    '<label class="f">Office email ID (optional) <small>Leave blank to send the office the same email as the donor.</small><input type="text" id="e-ntpl" value="' + esc(em.notifyTemplate) + '"></label></div>' +
+    '<div class="row"><button class="btn" id="e-save">Save email settings</button><button class="btn line" id="e-test"' + (mailOk && (em.notify || []).length ? "" : " disabled") + '>Send a test to the office</button></div>' +
+    (S.testRes ? '<div class="msg i">' + S.testRes.map(esc).join("<br>") + '</div>' : "") + '</div>' +
+    '<div class="card"><h2>Bookings</h2><div class="row"><span>Bookings are <b>' + (c.open ? "open to the public" : "closed") + '</b>.</span><button class="btn ' + (c.open ? "warn" : "") + '" id="s-open">' + (c.open ? "Close bookings" : "Open bookings") + '</button></div>' +
+    '<p class="muted" style="margin:0">While closed, only people with the preview link can book (for testing).</p>' +
+    '<div class="row"><label class="f">1 Ramadan 1448H<input type="date" id="s-start" value="' + esc(c.startDate) + '"></label><label class="f">Hold time (minutes)<input type="text" id="s-hold" value="' + esc(c.holdMinutes) + '" style="width:90px"></label><button class="btn line" id="s-save" style="align-self:flex-end">Save</button></div></div>' +
+    '<div class="card"><h2>Payment mode</h2><p style="margin:0">Now: <span class="tag p-' + c.mode + '">' + (c.mode === "live" ? "Live" : "Test (HitPay sandbox)") + '</span>. Bookings made in one mode are kept apart from the other, so test bookings never show on the live board.</p>' +
+    '<div class="row"><input type="text" id="s-confirm" placeholder="Type ' + (c.mode === "live" ? "TEST" : "LIVE") + ' to confirm" aria-label="Confirm mode change"><button class="btn warn" id="s-mode">Switch to ' + (c.mode === "live" ? "test mode" : "live payments") + '</button></div></div>' +
+    '<div class="card"><h2>Download for reconciliation</h2><p class="muted" style="margin:0">A spreadsheet (opens in Excel) of every booking: reference, amounts, HitPay IDs, bank reference, paid time, reconciled and email status. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
+}
+
+function wire(){
+  var on = function(sel, ev, fn){ document.querySelectorAll(sel).forEach(function(el){ el[ev] = fn; }); };
+  on("[data-stk]", "onclick", function(e){ var b = e.currentTarget; b.disabled = true; act({ action: "update", ref: b.dataset.stk, sticker: true }, "Marked done."); });
+  if (S.tab === "live"){
+    $("chime").onclick = function(){ S.chime = !S.chime; store.set("infaq.chime", S.chime ? "1" : "0"); if (S.chime) chime(); render(); };
+    $("seen").onclick = function(){ seenAt = Date.now(); store.set("infaq.seenAt", String(seenAt)); checkNew(); render(); };
+  }
+  if (S.tab === "stickers" && $("print")) $("print").onclick = function(){ window.print(); };
+  if (S.tab === "bookings"){
+    $("fq").oninput = function(e){ S.f.q = e.target.value; clearTimeout(S._t); S._t = setTimeout(function(){ render(); var el = $("fq"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); };
+    $("fs").onchange = function(e){ S.f.status = e.target.value; render(); };
+    $("fd").onchange = function(e){ S.f.day = e.target.value; render(); };
+    on("[data-rec]", "onchange", function(e){ act({ action: "update", ref: e.target.dataset.rec, reconciled: e.target.checked }, "Saved."); });
+    on("[data-mail]", "onclick", function(e){ e.target.disabled = true; e.target.textContent = "Sending…"; act({ action: "resendEmail", ref: e.target.dataset.mail }, "Email sent again. Check the Email column for the result."); });
+    on("[data-edit]", "onclick", function(e){ S.editing = e.target.dataset.edit; S.moving = ""; render(); });
+    on("[data-save]", "onclick", function(e){ var ref = e.target.dataset.save; S.editing = ""; act({ action: "update", ref: ref, displayName: $("en").value, anonymous: $("ea").checked }, "Name updated. If the sticker was already up, it's now in Sticker tasks to replace."); });
+    on("[data-move]", "onclick", function(e){ S.moving = e.target.dataset.move; S.editing = ""; render(); });
+    on("[data-mvgo]", "onclick", function(e){
+      var ref = e.target.dataset.mvgo, b = S.rows.filter(function(x){ return x._id === ref; })[0], d = parseInt($("mvd").value, 10), k = $("mv").value;
+      if (d >= 1 && d <= 30){ var s = slotsOf(d).filter(function(x){ return x.s === "o" && x.a === b.amount; })[0]; if (!s){ S.err = "Day " + d + " has no open " + money(b.amount) + " slot."; render(); return; } k = s.k; }
+      if (!k){ S.err = "No open slot of the same amount."; render(); return; }
+      S.moving = ""; act({ action: "move", ref: ref, slotKey: k }, "Moved to " + slotTxt(k) + ".");
+    });
+    on("[data-rck]", "onclick", function(e){ act({ action: "recheck", ref: e.target.dataset.rck }, "Checked with HitPay."); });
+    on("[data-rel]", "onclick", function(e){ var ref = e.target.dataset.rel; if (S.armed !== ref){ S.armed = ref; render(); return; } S.armed = ""; act({ action: "release", ref: ref }, "Slot released."); });
+  }
+  if (S.tab === "donors"){
+    $("dq").oninput = function(e){ S.dq = e.target.value; clearTimeout(S._t); S._t = setTimeout(function(){ render(); var el = $("dq"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); };
+    $("dcsv").onclick = donorCsv;
+  }
+  if (S.tab === "manual"){
+    var m = S.man;
+    $("m-day").onchange = function(e){ m.day = +e.target.value; m.slot = ""; render(); };
+    $("m-slot").onchange = function(e){ m.slot = e.target.value; };
+    ["source","bankRef","displayName","donorName","email","phone","note"].forEach(function(k){ var el = $("m-" + k); el[el.tagName === "SELECT" ? "onchange" : "oninput"] = function(e){ m[k] = e.target.value; }; });
+    $("m-anonymous").onchange = function(e){ m.anonymous = e.target.checked; };
+    $("m-add").onclick = function(){ $("m-add").disabled = true; act({ action: "manual", slotKey: m.slot, displayName: m.displayName, anonymous: m.anonymous, donorName: m.donorName, email: m.email, phone: m.phone, source: m.source, bankRef: m.bankRef, note: m.note }, "Added. It's on the TV now.").then(function(r){ if (r && !r.error){ S.man = { day: m.day, slot: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: m.source, bankRef: "", note: "" }; render(); } }); };
+  }
+  if (S.tab === "settings"){
+    $("e-save").onclick = function(){ S.testRes = null; act({ action: "config", email: { template: $("e-tpl").value, notifyTemplate: $("e-ntpl").value, notify: $("e-notify").value } }, "Email settings saved.").then(function(r){ if (r && r.error === "invalid"){ S.err = "Check the office email addresses (up to 5, separated by commas)."; render(); } }); };
+    $("e-test").onclick = function(){ $("e-test").disabled = true; $("e-test").textContent = "Sending…"; S.testRes = null; act({ action: "testEmail" }, "").then(function(r){ if (r && r.results){ S.testRes = r.results; render(); } }); };
+    $("s-open").onclick = function(){ act({ action: "config", open: !S.cfg.open }, S.cfg.open ? "Bookings closed." : "Bookings are open."); };
+    $("s-save").onclick = function(){ act({ action: "config", startDate: $("s-start").value, holdMinutes: $("s-hold").value }, "Saved."); };
+    $("s-mode").onclick = function(){ var want = S.cfg.mode === "live" ? "TEST" : "LIVE"; if ($("s-confirm").value.trim().toUpperCase() !== want){ S.err = "Type " + want + " in the box to confirm."; render(); return; } act({ action: "config", mode: S.cfg.mode === "live" ? "sandbox" : "live" }, "Payment mode changed."); };
+    var dl = function(mode){ api({ action: "export", mode: mode }).then(function(r){ if (!r.csv) { S.err = "Export failed."; render(); return; } download(r.csv, "ramadan-infaq-1448h-" + (mode || S.cfg.mode) + "-" + new Date().toISOString().slice(0,10) + ".csv"); }).catch(function(){ S.err = "Export failed."; render(); }); };
+    $("x-cur").onclick = function(){ dl(""); };
+    $("x-all").onclick = function(){ dl("all"); };
+  }
+}
+if (key) refresh(); else login("");
+setInterval(function(){
+  var a = document.activeElement;
+  if (!key || !S.cfg || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || S.editing || S.moving || S.armed) return;
+  if (S.tab === "live" || S.tab === "stickers" || Date.now() - (S._last || 0) > 45000){ S._last = Date.now(); refresh(); }
+}, 15000);
+})();
+</script>
+</body>
+</html>
