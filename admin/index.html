@@ -167,9 +167,9 @@ function render(){
   if (S.err) h += '<div class="msg e" role="alert">' + esc(S.err) + '</div>';
   if (attention.length) h += '<div class="msg e">' + attention.length + ' booking(s) need attention: ' + attention.map(function(b){ return esc(b._id) + " (" + esc(STATUS[b.status] || b.status) + ")"; }).join(", ") + '. See the admin note in Bookings.</div>';
   h += '<div class="stats"><div class="dark"><b>' + money(collected) + '</b><span>collected of ' + money(S.board.target) + '</span></div><div><b>' + paid.filter(function(b){ return !isGen(b); }).length + ' / ' + S.board.slotCount + '</b><span>slots paid' + (paid.some(isGen) ? ' · ' + paid.filter(isGen).length + ' any-amount gifts' : '') + '</span></div><div><b>' + donors + '</b><span>donors</span></div><div><b>' + tasks.length + '</b><span>stickers to do</span></div><div><b>' + waiting + '</b><span>waiting for payment now</span></div><div><b>' + unrec + '</b><span>paid, not yet reconciled</span></div></div>';
-  var tabs = [["live", "Just in", nNew], ["stickers", "Sticker tasks", tasks.length], ["bookings", "Bookings"], ["avail", "Availability"], ["donors", "Donors"], ["manual", "Manual payment"], ["settings", "Settings, email & export"]];
+  var tabs = [["live", "Just in", nNew], ["stickers", "Sticker tasks", tasks.length], ["bookings", "Bookings"], ["avail", "Availability"], ["donors", "Donors"], ["manual", "Manual payment"], ["import", "Bank import"], ["export", "Export report"], ["settings", "Settings & email"]];
   h += '<div class="tabs" id="tabs" role="tablist">' + tabs.map(function(t){ return '<button role="tab" data-t="' + t[0] + '" class="' + (S.tab === t[0] ? "sel" : "") + '">' + t[1] + (t[2] ? '<span class="cnt">' + t[2] + '</span>' : "") + '</button>'; }).join("") + '</div>';
-  h += ({ live: liveTab, stickers: function(){ return stickersTab(tasks); }, bookings: bookingsTab, avail: availTab, donors: donorsTab, manual: manualTab, settings: settingsTab })[S.tab]();
+  h += ({ live: liveTab, stickers: function(){ return stickersTab(tasks); }, bookings: bookingsTab, avail: availTab, donors: donorsTab, manual: manualTab, import: importTab, export: exportTab, settings: settingsTab })[S.tab]();
   h += '</div>';
   $("app").innerHTML = h;
   $("rf").onclick = function(){ S.msg = ""; S.err = ""; refresh(); };
@@ -313,21 +313,24 @@ function download(text, name){
 }
 
 // ---------- Manual entry ----------
+var OFFICERS = ["Salamah Binte Abdoll", "Siti Munnawarah Binte Samsor", "Abdul Qayyum Bin Manab", "Abdul Muiz Bin Roslan"];
 function manualTab(){
-  var m = S.man, open = slotsOf(m.day).filter(function(s){ return s.s === "o"; });
-  if (m.slot !== "general" && !open.some(function(s){ return s.k === m.slot; })) m.slot = open.length ? open[0].k : "";
+  var m = S.man, open = m.day ? slotsOf(m.day).filter(function(s){ return s.s === "o"; }) : [];
+  if (!m.day) m.slot = "general";
+  else if (!open.some(function(s){ return s.k === m.slot; })) m.slot = open.length ? open[0].k : "";
   return '<div class="card"><h2>Manual payment</h2><p class="muted" style="margin:0">Use this when someone pays at the office by cash, NETS or cheque, or by bank transfer. The name goes on the TV and into Sticker tasks straight away, and the donor gets the receipt email if you add their email.</p><div class="grid2">' +
-    '<label class="f"><span>Day<span class="req" aria-hidden="true"> *</span></span><select id="m-day">' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (m.day === i+1 ? " selected" : "") + '>' + dayLabel(i+1) + ' — ' + openOf(i+1).length + ' open</option>'; }).join("") + '</select></label>' +
-    '<label class="f"><span>Open slot<span class="req" aria-hidden="true"> *</span></span><select id="m-slot"><option value="general"' + (m.slot === "general" ? " selected" : "") + '>Any amount (no slot, TV only)</option>' + (open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === m.slot ? " selected" : "") + '>' + slotTxt(s.k) + ' · ' + money(s.a) + '</option>'; }).join("") || '<option value="">No open slots</option>') + '</select></label>' +
+    '<label class="f"><span>Day<span class="req" aria-hidden="true"> *</span></span><select id="m-day"><option value="0"' + (!m.day ? " selected" : "") + '>No day — any amount (no slot, TV only)</option>' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (m.day === i+1 ? " selected" : "") + '>' + dayLabel(i+1) + ' — ' + openOf(i+1).length + ' open</option>'; }).join("") + '</select></label>' +
+    (m.day ? '<label class="f"><span>Open slot<span class="req" aria-hidden="true"> *</span></span><select id="m-slot">' + (open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === m.slot ? " selected" : "") + '>' + slotTxt(s.k) + ' · ' + money(s.a) + '</option>'; }).join("") || '<option value="">No open slots</option>') + '</select></label>' : "") +
     (m.slot === "general" ? '<label class="f"><span>Amount (SGD)<span class="req" aria-hidden="true"> *</span></span><input type="text" id="m-amount" inputmode="decimal" value="' + esc(m.amount || "") + '"></label>' : "") +
+    '<label class="f"><span>Receiving officer<span class="req" aria-hidden="true"> *</span></span><select id="m-officer"><option value="">Choose…</option>' + OFFICERS.map(function(o){ return '<option' + (m.officer === o ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></label>' +
     '<label class="f"><span>Paid by<span class="req" aria-hidden="true"> *</span></span><select id="m-source"><option value="cash"' + (m.source === "cash" ? " selected" : "") + '>Cash</option><option value="bank"' + (m.source === "bank" ? " selected" : "") + '>Bank transfer / PayNow to UEN</option><option value="nets"' + (m.source === "nets" ? " selected" : "") + '>NETS</option><option value="cheque"' + (m.source === "cheque" ? " selected" : "") + '>Cheque</option></select></label>' +
     '<label class="f"><span>Reference' + (m.source === "cash" ? "" : '<span class="req" aria-hidden="true"> *</span>') + '</span><small>Bank ref, NETS receipt no. or cheque no. and bank. Required except for cash.</small><input type="text" id="m-bankRef" value="' + esc(m.bankRef) + '"></label>' +
     '<label class="f"><span>Name on board' + (m.anonymous ? "" : '<span class="req" aria-hidden="true"> *</span>') + '</span><small>Not needed if shown as Hamba Allah.</small><input type="text" id="m-displayName" maxlength="32" value="' + esc(m.displayName) + '"></label>' +
     '<label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="m-anonymous"' + (m.anonymous ? " checked" : "") + '> Show as Hamba Allah</label>' +
     '<label class="f"><span>Donor full name<span class="req" aria-hidden="true"> *</span></span> <small>Printed on the receipt.</small><input type="text" id="m-donorName" maxlength="80" value="' + esc(m.donorName) + '"></label>' +
-    '<label class="f">Email <small>Optional. Gets the receipt.</small><input type="email" id="m-email" maxlength="120" value="' + esc(m.email) + '"></label>' +
+    '<label class="f">Donor\'s email <small>Optional. Gets the receipt by email.</small><input type="email" id="m-email" maxlength="120" value="' + esc(m.email) + '"></label>' +
     '<label class="f">Phone<input type="text" id="m-phone" maxlength="20" value="' + esc(m.phone) + '"></label>' +
-    '<label class="f">Dedication<input type="text" id="m-note" maxlength="60" value="' + esc(m.note) + '"></label>' +
+    '<label class="f">Description <small>Optional. Printed on the receipt.</small><input type="text" id="m-note" maxlength="60" value="' + esc(m.note) + '"></label>' +
     '</div><p class="muted" style="margin:0;font-size:12px"><span class="req">*</span> Required</p><button class="btn" id="m-add" style="align-self:flex-start"' + (m.slot ? "" : " disabled") + '>Submit</button></div>' +
     (S.lastManual ? '<div class="msg i row" style="justify-content:space-between">Saved <b>' + esc(S.lastManual.ref) + '</b> · ' + esc(nameOfRef(S.lastManual.ref)) + ' · ' + money(S.lastManual.amount) + '<button class="btn sm" data-receipt="' + esc(S.lastManual.ref) + '">Download receipt</button></div>' : "");
 }
@@ -403,35 +406,134 @@ function words(n){
 }
 var METHOD = { cash: "Cash", bank: "Bank transfer / PayNow to UEN", nets: "NETS", cheque: "Cheque", card: "Debit/credit card (HitPay)", paynow_online: "PayNow (HitPay)" };
 function methodName(b){ var m = String(b.method || b.source || "").toLowerCase(); return METHOD[m] || (/paynow/.test(m) ? "PayNow (HitPay)" : /card/.test(m) ? "Debit/credit card (HitPay)" : m || "Online (HitPay)"); }
-function openReceipt(ref){
-  var b = S.rows.filter(function(x){ return x._id === ref; })[0]; if (!b) return;
+function receiptPage(b){
   var amt = Number(b.amountPaid || b.amount), paid = b.paidAt ? new Date(b.paidAt) : new Date();
-  var when = paid.toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+  var when = paid.toLocaleString("en-SG", b.paidDateOnly ? { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric" } : { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
   var purpose = isGen(b) ? "Ramadan Infaq 1448H · General infaq (any amount)" : "Ramadan Infaq 1448H · " + dayLabel(b.day) + " " + (S.board && S.board.startDate ? S.board.startDate.slice(0, 4) : "") + " · Slot " + slotTxt(b.slotKey);
-  var rows = [["Receipt no.", b._id], ["Date paid", when], ["Received from", b.donorName || nameOf(b)], ["Name on board / TV", nameOf(b)], ["Amount", money(amt)], ["Amount in words", words(amt)], ["Payment method", methodName(b)]];
+  var rows = [["Receipt no.", b._id], ["Receipt date", when], ["Received from", b.donorName || nameOf(b)], ["Name on board / TV", nameOf(b)], ["Amount", money(amt) + " (SGD)"], ["Payment mode", methodName(b)]];
   if (b.bankRef) rows.push([b.method === "cheque" ? "Cheque no. / bank" : "Payment reference", b.bankRef]);
   if (b.hitpayPaymentId) rows.push(["HitPay payment ID", b.hitpayPaymentId]);
   rows.push(["For", purpose]);
-  if (b.note) rows.push(["Dedication", b.note]);
+  if (b.note) rows.push(["Description", b.note]);
+  if (b.officer) rows.push(["Received by", b.officer]);
   var logo = RECEIPT_LOGO, q = (S.board && S.board.queries) || "9116 9461";
-  var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ' + esc(b._id) + '</title><meta name="viewport" content="width=device-width, initial-scale=1">' +
+  return '<div class="page"><div class="top"><img src="' + logo + '" alt=""><div><h1>Masjid Al-Abdul Razak</h1><p>30 Jalan Ismail, Singapore 419285 · Tel ' + esc(q) + ' · alabdulrazak.com</p></div></div>' +
+    '<div class="title"><h2>OFFICIAL RECEIPT</h2><span>جَزَاكَ ٱللَّهُ خَيْرًا</span></div>' +
+    '<table>' + rows.map(function(r){ return '<tr' + (r[0] === "Amount" ? ' class="amt"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join("") + '</table>' +
+    '<p class="foot">Thank you for your infaq to Masjid Al-Abdul Razak. May Allah accept it and bless you and your family.' + (S.cfg && S.cfg.mode !== "live" ? "<br>TEST BOOKING, NOT A REAL DONATION" : "") + '</p><p class="cg">This is a computer-generated document. No signature is required.</p></div>';
+}
+function openReceipt(refs){
+  refs = [].concat(refs);
+  var list = refs.map(function(ref){ return S.rows.filter(function(x){ return x._id === ref; })[0]; }).filter(Boolean); if (!list.length) return;
+  var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + (list.length === 1 ? "Receipt " + esc(list[0]._id) : list.length + " receipts") + '</title><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Amiri:wght@700&display=swap">' +
     '<style>*{box-sizing:border-box}body{margin:0;background:#EDE3CC;font:11px/1.45 Poppins,Arial,sans-serif;color:#1C2420}.page{width:148mm;min-height:210mm;max-width:100%;margin:24px auto;background:#fff;padding:10mm;border-radius:4px}' +
     '.top{display:flex;gap:10px;align-items:center;border-bottom:1.5px solid #C9A24B;padding-bottom:8px}.top img{width:44px;height:44px;border-radius:4px}.top h1{margin:0;font-size:15px;font-weight:600;color:#123B1B}.top p{margin:0;font-size:9px;color:#5B6159}' +
     '.title{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 6px}.title h2{margin:0;font-size:16px;font-weight:500;color:#092E6E;letter-spacing:.06em}.title span{font-family:Amiri,serif;font-size:16px;color:#8A5A24}' +
     'table{width:100%;border-collapse:collapse}td{padding:4.5px 6px;border-bottom:1px solid #DDD0B4;vertical-align:top}td:first-child{width:36%;color:#5B6159;font-size:10px}tr.amt td:last-child{font-size:15px;font-weight:600;color:#123B1B}' +
     '.sign{display:flex;justify-content:space-between;gap:16px;margin-top:22px}.sign div{flex:1}.line{border-bottom:1px solid #1C2420;height:28px}.sign small{color:#5B6159;font-size:9px}' +
-    '.foot{margin-top:14px;font-size:8.5px;color:#5B6159;text-align:center}.bar{max-width:148mm;margin:16px auto 0;display:flex;gap:8px;justify-content:flex-end}.bar button{font:inherit;font-weight:500;border:0;border-radius:12px;padding:10px 18px;background:#123B1B;color:#fff;cursor:pointer}' +
-    '@media print{body{background:#fff}.bar{display:none}.page{margin:0;width:auto;min-height:0;padding:0;border-radius:0}@page{size:A5 portrait;margin:10mm}}</style></head><body>' +
-    '<div class="bar"><button onclick="window.print()">Download PDF / Print</button></div>' +
-    '<div class="page"><div class="top"><img src="' + logo + '" alt=""><div><h1>Masjid Al-Abdul Razak</h1><p>30 Jalan Ismail, Singapore 419285 · Tel ' + esc(q) + ' · alabdulrazak.com</p></div></div>' +
-    '<div class="title"><h2>RECEIPT</h2><span>جَزَاكَ ٱللَّهُ خَيْرًا</span></div>' +
-    '<table>' + rows.map(function(r){ return '<tr' + (r[0] === "Amount" ? ' class="amt"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join("") + '</table>' +
-    (b.source === "online" ? "" : '<div class="sign"><div style="flex:0 0 60%"><div class="line"></div><small>Received by (name and signature)</small></div></div>') +
-    '<p class="foot">Thank you for your infaq to Masjid Al-Abdul Razak. May Allah accept it and bless you and your family.<br>Issued ' + esc(new Date().toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })) + (S.cfg && S.cfg.mode !== "live" ? " · TEST BOOKING, NOT A REAL DONATION" : "") + '</p></div></body></html>';
+    '.foot{margin-top:16px;font-size:8.5px;color:#5B6159;text-align:center}.cg{margin:18px 0 0;font-size:9px;font-style:italic;color:#1C2420;text-align:center}.bar{max-width:148mm;margin:16px auto 0;display:flex;gap:8px;justify-content:flex-end}.bar button{font:inherit;font-weight:500;border:0;border-radius:12px;padding:10px 18px;background:#123B1B;color:#fff;cursor:pointer}' +
+    '@media print{body{background:#fff}.bar{display:none}.page{margin:0;width:auto;min-height:0;padding:0;border-radius:0;page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}@page{size:A5 portrait;margin:10mm}}</style></head><body>' +
+    '<div class="bar"><button onclick="window.print()">Download PDF / Print' + (list.length > 1 ? " (" + list.length + " receipts)" : "") + '</button></div>' +
+    list.map(receiptPage).join("") + '</body></html>';
   var w = window.open("", "_blank");
   if (!w){ S.err = "Your browser blocked the receipt window. Allow pop-ups for this page and try again."; render(); return; }
   w.document.open(); w.document.write(html); w.document.close();
+}
+
+// ---------- Bank import (OCBC statement CSV) ----------
+var OCBC_HEAD = ["Account No.","Account Currency","Opening Balance","Closing Book Balance","Closing Available Balance","Total Credit Amount","Total Credit Count","Statement Value Date","Total Debit Count","Total Debit Amount","Hold Amount","Statement Date","Post Date","Debit Amount","Credit Amount","Transaction Type Code","Ref For Account Owner","Statement Details Info","Our Ref","Supplementary Details"];
+var IMP_COLS = [["Statement Date","Statement date"],["Post Date","Post date"],["Debit Amount","Debit"],["Credit Amount","Credit"],["Transaction Type Code","Type"],["Ref For Account Owner","Ref for account owner"],["Statement Details Info","Statement details"],["Our Ref","Our ref"],["Supplementary Details","Supplementary details"]];
+var IMP = { file: "", rows: [], q: {}, all: "", filter: "new", sel: {}, officer: "", tv: "anon", busy: false, done: null, err: "" };
+function num(v){ var n = Number(String(v || "").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : 0; }
+function ymd(v){ var m = String(v || "").match(/(\d{4})-?(\d{2})-?(\d{2})/); if (!m) return { raw: v || "", iso: "" }; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return { raw: v, iso: m[1] + "-" + m[2] + "-" + m[3], nice: d.getUTCDate() + " " + MONS[d.getUTCMonth()] + " " + m[1] }; }
+function importCsv(text, name){
+  var all = parseCsv(text).filter(function(r){ return r.some(function(c){ return String(c).trim(); }); });
+  if (!all.length){ IMP.err = "That file is empty."; return; }
+  var head = all[0].map(function(h){ return String(h).trim(); }), ix = {};
+  head.forEach(function(h, i){ ix[h.toLowerCase()] = i; });
+  if (ix["credit amount"] == null || ix["post date"] == null){ IMP.err = "This doesn't look like the OCBC statement format. Use Download format to see the expected columns."; return; }
+  var seen = {};
+  IMP.rows = all.slice(1).map(function(r, n){
+    var o = { no: n + 1 }; OCBC_HEAD.forEach(function(h){ var i = ix[h.toLowerCase()]; o[h] = i == null ? "" : String(r[i] == null ? "" : r[i]).trim(); });
+    o.credit = num(o["Credit Amount"]); o.debit = num(o["Debit Amount"]);
+    var base = ["OCBC", o["Post Date"], o.credit.toFixed(2), o["Ref For Account Owner"], o["Statement Details Info"], o["Our Ref"]].join("|");
+    seen[base] = (seen[base] || 0) + 1; o.key = base + "|" + seen[base];
+    return o;
+  });
+  IMP.file = name; IMP.sel = {}; IMP.done = null; IMP.err = "";
+}
+function impStatus(o){
+  if (!(o.credit > 0)) return { s: "debit", label: "Debit · skipped" };
+  var b = S.rows.filter(function(x){ return x.importKey === o.key && x.status !== "cancelled"; })[0];
+  return b ? { s: "done", label: "Receipted", ref: b._id } : { s: "new", label: "New" };
+}
+function impVisible(){
+  var q = IMP.q, all = IMP.all.trim().toLowerCase();
+  return IMP.rows.filter(function(o){
+    var st = impStatus(o).s;
+    if (IMP.filter !== "all" && IMP.filter !== st) return false;
+    for (var k in q){ if (q[k] && String(o[k] || "").toLowerCase().indexOf(q[k].toLowerCase()) < 0) return false; }
+    if (all && IMP_COLS.map(function(c){ return o[c[0]]; }).join(" ").toLowerCase().indexOf(all) < 0) return false;
+    return true;
+  });
+}
+function importTab(){
+  var vis = impVisible(), selectable = vis.filter(function(o){ return impStatus(o).s === "new"; }), nSel = Object.keys(IMP.sel).filter(function(k){ return IMP.sel[k]; }).length;
+  var allOn = selectable.length && selectable.every(function(o){ return IMP.sel[o.key]; });
+  var counts = { new: 0, done: 0, debit: 0 }; IMP.rows.forEach(function(o){ counts[impStatus(o).s]++; });
+  var selTotal = IMP.rows.filter(function(o){ return IMP.sel[o.key]; }).reduce(function(t, o){ return t + o.credit; }, 0);
+  var h = '<div class="card"><div class="row" style="justify-content:space-between"><h2>Bank import (OCBC CSV)</h2><div class="row"><button class="btn line sm" id="imp-fmt">Download format</button><button class="btn sm" id="imp-pick">Import CSV</button><input type="file" id="imp-file" accept=".csv,text/csv" hidden></div></div>' +
+    '<p class="muted" style="margin:0">Import an OCBC statement, filter to the infaq transfers, tick them and press <b>Process to receipt</b>. Each ticked credit becomes an any-amount gift (no slot) paid by bank transfer on its post date, with its own official receipt. It also counts towards the total and shows on the TV. Lines already receipted are marked and can\'t be processed twice.</p>' +
+    (IMP.err ? '<div class="msg e">' + esc(IMP.err) + '</div>' : "") +
+    (IMP.done ? '<div class="msg i row" style="justify-content:space-between"><span>' + esc(IMP.done.text) + '</span>' + (IMP.done.refs.length ? '<button class="btn sm" id="imp-rcpt">Download ' + IMP.done.refs.length + ' receipt' + (IMP.done.refs.length > 1 ? "s" : "") + '</button>' : "") + '</div>' : "");
+  if (!IMP.rows.length) return h + '<p class="muted" style="margin:0">No file imported yet.</p></div>';
+  h += '<div class="row"><b style="font-weight:500">' + esc(IMP.file) + '</b><span class="muted">' + IMP.rows.length + ' lines · ' + counts.new + ' new credits · ' + counts.done + ' receipted · ' + counts.debit + ' debits</span></div>' +
+    '<div class="row"><select id="imp-filter" aria-label="Show">' + [["new","New credits"],["done","Receipted"],["debit","Debits"],["all","All"]].map(function(f){ return '<option value="' + f[0] + '"' + (IMP.filter === f[0] ? " selected" : "") + '>' + f[1] + '</option>'; }).join("") + '</select>' +
+    '<input type="text" id="imp-all" placeholder="Search all columns" value="' + esc(IMP.all) + '" style="flex:1;min-width:200px"><span class="muted">' + vis.length + ' shown</span></div>' +
+    '<div class="row" style="background:var(--cream);border-radius:10px;padding:12px">' +
+      '<label class="f"><span>Receiving officer<span class="req" aria-hidden="true"> *</span></span><select id="imp-officer"><option value="">Choose…</option>' + OFFICERS.map(function(o){ return '<option' + (IMP.officer === o ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></label>' +
+      '<label class="f">Name on TV<select id="imp-tv"><option value="anon"' + (IMP.tv === "anon" ? " selected" : "") + '>Hamba Allah</option><option value="name"' + (IMP.tv === "name" ? " selected" : "") + '>Account owner name</option></select></label>' +
+      '<span style="flex:1"></span><span class="muted">' + nSel + ' ticked · ' + money(selTotal) + '</span>' +
+      '<button class="btn" id="imp-go"' + (nSel && !IMP.busy ? "" : " disabled") + '>' + (IMP.busy ? "Processing…" : "Process to receipt") + '</button></div>' +
+    '<div class="tbl"><table style="min-width:1400px"><thead><tr><th><input type="checkbox" id="imp-allbox" aria-label="Tick all shown"' + (allOn ? " checked" : "") + (selectable.length ? "" : " disabled") + '></th><th>Status</th><th>No</th>' + IMP_COLS.map(function(c){ return '<th>' + c[1] + '</th>'; }).join("") + '</tr>' +
+    '<tr><th></th><th></th><th></th>' + IMP_COLS.map(function(c){ return '<th style="padding:6px"><input type="text" data-q="' + esc(c[0]) + '" value="' + esc(IMP.q[c[0]] || "") + '" placeholder="Search…" style="width:100%;min-height:32px;padding:4px 8px;font-size:12px"></th>'; }).join("") + '</tr></thead><tbody>' +
+    vis.map(function(o){ var st = impStatus(o), sd = ymd(o["Statement Date"]), pd = ymd(o["Post Date"]);
+      return '<tr><td>' + (st.s === "new" ? '<input type="checkbox" data-sel="' + esc(o.key) + '"' + (IMP.sel[o.key] ? " checked" : "") + '>' : "") + '</td>' +
+        '<td>' + (st.s === "done" ? '<span class="tag p-paid">Receipted</span><br><button class="btn line sm" style="margin-top:4px;white-space:nowrap" data-receipt="' + esc(st.ref) + '">' + esc(st.ref) + '</button>' : st.s === "new" ? '<span class="tag p-held">New</span>' : '<span class="tag p-closed">Debit</span>') + '</td>' +
+        '<td>' + o.no + '</td><td>' + esc(sd.nice || sd.raw) + '</td><td>' + esc(pd.nice || pd.raw) + '</td><td class="num">' + (o.debit ? money(o.debit) : "0.00") + '</td><td class="num"><b style="font-weight:600">' + money(o.credit) + '</b></td>' +
+        '<td>' + esc(o["Transaction Type Code"]) + '</td><td>' + esc(o["Ref For Account Owner"]) + '</td><td style="min-width:280px">' + esc(o["Statement Details Info"]) + '</td><td>' + esc(o["Our Ref"]) + '</td><td>' + esc(o["Supplementary Details"]) + '</td></tr>'; }).join("") +
+    (vis.length ? "" : '<tr><td colspan="12" class="muted">Nothing matches.</td></tr>') + '</tbody></table></div></div>';
+  return h;
+}
+function processImport(){
+  var todo = IMP.rows.filter(function(o){ return IMP.sel[o.key] && impStatus(o).s === "new"; });
+  if (!IMP.officer){ IMP.err = "Choose the receiving officer first."; render(); return; }
+  IMP.busy = true; IMP.err = ""; IMP.done = null; render();
+  var refs = [], fails = [];
+  todo.reduce(function(p, o){
+    return p.then(function(){
+      var owner = o["Ref For Account Owner"] || "Bank transfer donor", pd = ymd(o["Post Date"]).iso || ymd(o["Statement Date"]).iso;
+      var det = (o["Statement Details Info"] || o["Supplementary Details"] || "").replace(/\s+/g, " ").trim(), at = owner && det.toUpperCase().indexOf(owner.toUpperCase());
+      var pn = det.search(/PayNow\s*:/i);
+      var desc = pn > -1 ? det.slice(pn) : (at > -1 && det.slice(at + owner.length).trim()) || det.replace(/^PAYMENT\/TRANSFER\s+(OTHR\s+)?S\$\s*/i, "");
+      desc = ("Bank transfer: " + desc).slice(0, 60);
+      return api({ action: "manual", slotKey: "general", amount: o.credit.toFixed(2), anonymous: IMP.tv === "anon", displayName: IMP.tv === "anon" ? "" : owner.slice(0, 32), donorName: owner.slice(0, 80), source: "bank",
+        bankRef: ("OCBC " + [o["Post Date"], o["Our Ref"], o["Transaction Type Code"]].filter(Boolean).join(" ")).slice(0, 80), note: desc, officer: IMP.officer, paidDate: pd, importKey: o.key })
+        .then(function(r){ if (r && r.row && !r.error){ refs.push(r.row._id); delete IMP.sel[o.key]; } else if (r && r.error === "duplicate"){ delete IMP.sel[o.key]; } else fails.push("line " + o.no); })
+        .catch(function(){ fails.push("line " + o.no); });
+    });
+  }, Promise.resolve()).then(function(){
+    IMP.busy = false;
+    IMP.done = { refs: refs, text: refs.length + " receipt" + (refs.length === 1 ? "" : "s") + " created" + (fails.length ? ". Not processed: " + fails.join(", ") + ". Try those again." : ".") };
+    return refresh();
+  });
+}
+
+// ---------- Export report ----------
+function exportTab(){
+  var c = S.cfg;
+  return '<div class="card"><h2>Export report</h2><p class="muted" style="margin:0"><b>Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</b> gives an Excel sheet for sign-off: columns A to O (reference to payment method), the day and time it was pulled, the total paid, and lines for Submitted by, Checked by and signatures. <b>Download everything</b> gives every column for every booking, test and live. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
 }
 
 // ---------- Settings ----------
@@ -449,8 +551,7 @@ function settingsTab(){
     '<p class="muted" style="margin:0">While closed, only people with the preview link can book (for testing).</p>' +
     '<div class="row"><label class="f">1 Ramadan 1448H<input type="date" id="s-start" value="' + esc(c.startDate) + '"></label><label class="f">Hold time (minutes)<input type="text" id="s-hold" value="' + esc(c.holdMinutes) + '" style="width:90px"></label><button class="btn line" id="s-save" style="align-self:flex-end">Save</button></div></div>' +
     '<div class="card"><h2>Payment mode</h2><p style="margin:0">Now: <span class="tag p-' + c.mode + '">' + (c.mode === "live" ? "Live" : "Test (HitPay sandbox)") + '</span>. Bookings made in one mode are kept apart from the other, so test bookings never show on the live board.</p>' +
-    '<div class="row"><input type="text" id="s-confirm" placeholder="Type ' + (c.mode === "live" ? "TEST" : "LIVE") + ' to confirm" aria-label="Confirm mode change"><button class="btn warn" id="s-mode">Switch to ' + (c.mode === "live" ? "test mode" : "live payments") + '</button></div></div>' +
-    '<div class="card"><h2>Download for reconciliation</h2><p class="muted" style="margin:0"><b>Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</b> gives an Excel sheet for sign-off: columns A to O (reference to payment method), the day and time it was pulled, the total paid, and lines for Submitted by, Checked by and signatures. <b>Download everything</b> gives every column for every booking, test and live. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
+    '<div class="row"><input type="text" id="s-confirm" placeholder="Type ' + (c.mode === "live" ? "TEST" : "LIVE") + ' to confirm" aria-label="Confirm mode change"><button class="btn warn" id="s-mode">Switch to ' + (c.mode === "live" ? "test mode" : "live payments") + '</button></div></div>';
 }
 
 function wire(){
@@ -494,20 +595,44 @@ function wire(){
   }
   if (S.tab === "manual"){
     var m = S.man;
-    $("m-day").onchange = function(e){ m.day = +e.target.value; m.slot = ""; render(); };
-    $("m-slot").onchange = function(e){ m.slot = e.target.value; render(); };
+    $("m-day").onchange = function(e){ m.day = +e.target.value; m.slot = m.day ? "" : "general"; render(); };
+    $("m-officer").onchange = function(e){ m.officer = e.target.value; };
+    if ($("m-slot")) $("m-slot").onchange = function(e){ m.slot = e.target.value; render(); };
     if ($("m-amount")) $("m-amount").oninput = function(e){ m.amount = e.target.value.replace(/[^\d.]/g, ""); };
     ["source","bankRef","displayName","donorName","email","phone","note"].forEach(function(k){ var el = $("m-" + k); el[el.tagName === "SELECT" ? "onchange" : "oninput"] = function(e){ m[k] = e.target.value; if (k === "source") render(); }; });
     $("m-anonymous").onchange = function(e){ m.anonymous = e.target.checked; render(); };
     $("m-add").onclick = function(){
       var miss = [];
       if (!m.slot) miss.push("open slot");
+      if (!m.officer) miss.push("receiving officer");
       if (m.slot === "general" && !(Number(m.amount) > 0)) miss.push("amount");
       if (!m.anonymous && m.displayName.trim().length < 2) miss.push("name on board");
       if (m.donorName.trim().length < 2) miss.push("donor full name");
       if (m.source !== "cash" && !m.bankRef.trim()) miss.push("reference");
       if (miss.length){ S.err = "Please fill in: " + miss.join(", ") + "."; render(); return; }
-      $("m-add").disabled = true; act({ action: "manual", slotKey: m.slot, amount: m.amount, displayName: m.displayName, anonymous: m.anonymous, donorName: m.donorName, email: m.email, phone: m.phone, source: m.source, bankRef: m.bankRef, note: m.note }, "Saved. It's on the TV now.").then(function(r){ if (r && !r.error){ S.lastManual = { ref: r.row._id, amount: r.row.amountPaid || r.row.amount }; S.man = { day: m.day, slot: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: m.source, bankRef: "", note: "" }; render(); } }); };
+      $("m-add").disabled = true; act({ action: "manual", slotKey: m.slot, amount: m.amount, officer: m.officer, displayName: m.displayName, anonymous: m.anonymous, donorName: m.donorName, email: m.email, phone: m.phone, source: m.source, bankRef: m.bankRef, note: m.note }, "Saved. It's on the TV now.").then(function(r){ if (r && !r.error){ S.lastManual = { ref: r.row._id, amount: r.row.amountPaid || r.row.amount }; S.man = { day: m.day, slot: "", officer: m.officer, displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: m.source, bankRef: "", note: "" }; render(); } }); };
+  }
+  if (S.tab === "import"){
+    $("imp-fmt").onclick = function(){ download("\ufeff" + OCBC_HEAD.join(",") + "\r\n", "FormatOcbc.csv"); };
+    $("imp-pick").onclick = function(){ $("imp-file").click(); };
+    $("imp-file").onchange = function(e){ var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function(){ importCsv(String(rd.result), f.name); render(); }; rd.readAsText(f); };
+    if ($("imp-rcpt")) $("imp-rcpt").onclick = function(){ openReceipt(IMP.done.refs); };
+    if (IMP.rows.length){
+      $("imp-filter").onchange = function(e){ IMP.filter = e.target.value; render(); };
+      $("imp-officer").onchange = function(e){ IMP.officer = e.target.value; };
+      $("imp-tv").onchange = function(e){ IMP.tv = e.target.value; };
+      $("imp-allbox").onchange = function(e){ impVisible().forEach(function(o){ if (impStatus(o).s === "new"){ if (e.target.checked) IMP.sel[o.key] = true; else delete IMP.sel[o.key]; } }); render(); };
+      on("[data-sel]", "onchange", function(e){ var k = e.target.dataset.sel; if (e.target.checked) IMP.sel[k] = true; else delete IMP.sel[k]; render(); });
+      var typing = function(el, set){ el.oninput = function(){ set(el.value); clearTimeout(S._t); S._t = setTimeout(function(){ var id = el.id, dq = el.dataset.q; render(); var n = id ? $(id) : document.querySelector('[data-q="' + dq + '"]'); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }; };
+      typing($("imp-all"), function(v){ IMP.all = v; });
+      document.querySelectorAll("[data-q]").forEach(function(el){ typing(el, function(v){ IMP.q[el.dataset.q] = v; }); });
+      $("imp-go").onclick = processImport;
+    }
+  }
+  if (S.tab === "export"){
+    var dl = function(mode){ api({ action: "export", mode: mode }).then(function(r){ if (!r.csv) { S.err = "Export failed."; render(); return; } download(r.csv, "ramadan-infaq-1448h-" + (mode || S.cfg.mode) + "-" + new Date().toISOString().slice(0,10) + ".csv"); }).catch(function(){ S.err = "Export failed."; render(); }); };
+    $("x-cur").onclick = function(e){ var btn = e.target; btn.disabled = true; btn.textContent = "Preparing…"; api({ action: "export", mode: "" }).then(function(r){ if (!r.csv) throw new Error("export"); return signoffSheet(r.csv, S.cfg.mode); }).catch(function(){ S.err = "Download failed. Check the connection and try again."; }).then(function(){ render(); }); };
+    $("x-all").onclick = function(){ dl("all"); };
   }
   if (S.tab === "settings"){
     $("e-save").onclick = function(){ S.testRes = null; act({ action: "config", email: { template: $("e-tpl").value, notifyTemplate: $("e-ntpl").value, notify: $("e-notify").value } }, "Email settings saved.").then(function(r){ if (r && r.error === "invalid"){ S.err = "Check the office email addresses (up to 5, separated by commas)."; render(); } }); };
@@ -515,9 +640,6 @@ function wire(){
     $("s-open").onclick = function(){ act({ action: "config", open: !S.cfg.open }, S.cfg.open ? "Bookings closed." : "Bookings are open."); };
     $("s-save").onclick = function(){ act({ action: "config", startDate: $("s-start").value, holdMinutes: $("s-hold").value }, "Saved."); };
     $("s-mode").onclick = function(){ var want = S.cfg.mode === "live" ? "TEST" : "LIVE"; if ($("s-confirm").value.trim().toUpperCase() !== want){ S.err = "Type " + want + " in the box to confirm."; render(); return; } act({ action: "config", mode: S.cfg.mode === "live" ? "sandbox" : "live" }, "Payment mode changed."); };
-    var dl = function(mode){ api({ action: "export", mode: mode }).then(function(r){ if (!r.csv) { S.err = "Export failed."; render(); return; } download(r.csv, "ramadan-infaq-1448h-" + (mode || S.cfg.mode) + "-" + new Date().toISOString().slice(0,10) + ".csv"); }).catch(function(){ S.err = "Export failed."; render(); }); };
-    $("x-cur").onclick = function(e){ var btn = e.target; btn.disabled = true; btn.textContent = "Preparing…"; api({ action: "export", mode: "" }).then(function(r){ if (!r.csv) throw new Error("export"); return signoffSheet(r.csv, S.cfg.mode); }).catch(function(){ S.err = "Download failed. Check the connection and try again."; }).then(function(){ render(); }); };
-    $("x-all").onclick = function(){ dl("all"); };
   }
 }
 if (key) refresh(); else login("");
