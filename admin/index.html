@@ -165,7 +165,7 @@ function render(){
   if (S.err) h += '<div class="msg e" role="alert">' + esc(S.err) + '</div>';
   if (attention.length) h += '<div class="msg e">' + attention.length + ' booking(s) need attention: ' + attention.map(function(b){ return esc(b._id) + " (" + esc(STATUS[b.status] || b.status) + ")"; }).join(", ") + '. See the admin note in Bookings.</div>';
   h += '<div class="stats"><div class="dark"><b>' + money(collected) + '</b><span>collected of ' + money(S.board.target) + '</span></div><div><b>' + paid.filter(function(b){ return !isGen(b); }).length + ' / ' + S.board.slotCount + '</b><span>slots paid' + (paid.some(isGen) ? ' · ' + paid.filter(isGen).length + ' any-amount gifts' : '') + '</span></div><div><b>' + donors + '</b><span>donors</span></div><div><b>' + tasks.length + '</b><span>stickers to do</span></div><div><b>' + waiting + '</b><span>waiting for payment now</span></div><div><b>' + unrec + '</b><span>paid, not yet reconciled</span></div></div>';
-  var tabs = [["live", "Just in", nNew], ["stickers", "Sticker tasks", tasks.length], ["bookings", "Bookings"], ["avail", "Availability"], ["donors", "Donors"], ["manual", "Add cash / bank"], ["settings", "Settings, email & export"]];
+  var tabs = [["live", "Just in", nNew], ["stickers", "Sticker tasks", tasks.length], ["bookings", "Bookings"], ["avail", "Availability"], ["donors", "Donors"], ["manual", "Manual payment"], ["settings", "Settings, email & export"]];
   h += '<div class="tabs" id="tabs" role="tablist">' + tabs.map(function(t){ return '<button role="tab" data-t="' + t[0] + '" class="' + (S.tab === t[0] ? "sel" : "") + '">' + t[1] + (t[2] ? '<span class="cnt">' + t[2] + '</span>' : "") + '</button>'; }).join("") + '</div>';
   h += ({ live: liveTab, stickers: function(){ return stickersTab(tasks); }, bookings: bookingsTab, avail: availTab, donors: donorsTab, manual: manualTab, settings: settingsTab })[S.tab]();
   h += '</div>';
@@ -314,12 +314,12 @@ function download(text, name){
 function manualTab(){
   var m = S.man, open = slotsOf(m.day).filter(function(s){ return s.s === "o"; });
   if (m.slot !== "general" && !open.some(function(s){ return s.k === m.slot; })) m.slot = open.length ? open[0].k : "";
-  return '<div class="card"><h2>Add a cash or bank-transfer donation</h2><p class="muted" style="margin:0">Use this when someone pays at the office or by bank transfer. The name goes on the TV and into Sticker tasks straight away, and the donor gets the receipt email if you add their email.</p><div class="grid2">' +
+  return '<div class="card"><h2>Manual payment</h2><p class="muted" style="margin:0">Use this when someone pays at the office by cash, NETS or cheque, or by bank transfer. The name goes on the TV and into Sticker tasks straight away, and the donor gets the receipt email if you add their email.</p><div class="grid2">' +
     '<label class="f">Day<select id="m-day">' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (m.day === i+1 ? " selected" : "") + '>' + dayLabel(i+1) + ' — ' + openOf(i+1).length + ' open</option>'; }).join("") + '</select></label>' +
     '<label class="f">Open slot<select id="m-slot"><option value="general"' + (m.slot === "general" ? " selected" : "") + '>Any amount (no slot, TV only)</option>' + (open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === m.slot ? " selected" : "") + '>' + slotTxt(s.k) + ' · ' + money(s.a) + '</option>'; }).join("") || '<option value="">No open slots</option>') + '</select></label>' +
     (m.slot === "general" ? '<label class="f">Amount (SGD)<input type="text" id="m-amount" inputmode="decimal" value="' + esc(m.amount || "") + '"></label>' : "") +
-    '<label class="f">Paid by<select id="m-source"><option value="cash"' + (m.source === "cash" ? " selected" : "") + '>Cash</option><option value="bank"' + (m.source === "bank" ? " selected" : "") + '>Bank transfer / PayNow to UEN</option></select></label>' +
-    '<label class="f">Bank or receipt reference<input type="text" id="m-bankRef" value="' + esc(m.bankRef) + '"></label>' +
+    '<label class="f">Paid by<select id="m-source"><option value="cash"' + (m.source === "cash" ? " selected" : "") + '>Cash</option><option value="bank"' + (m.source === "bank" ? " selected" : "") + '>Bank transfer / PayNow to UEN</option><option value="nets"' + (m.source === "nets" ? " selected" : "") + '>NETS</option><option value="cheque"' + (m.source === "cheque" ? " selected" : "") + '>Cheque</option></select></label>' +
+    '<label class="f">Reference <small>Bank ref, NETS receipt no. or cheque no. and bank.</small><input type="text" id="m-bankRef" value="' + esc(m.bankRef) + '"></label>' +
     '<label class="f">Name on board<input type="text" id="m-displayName" maxlength="32" value="' + esc(m.displayName) + '"></label>' +
     '<label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="m-anonymous"' + (m.anonymous ? " checked" : "") + '> Show as Hamba Allah</label>' +
     '<label class="f">Donor full name<input type="text" id="m-donorName" maxlength="80" value="' + esc(m.donorName) + '"></label>' +
@@ -327,6 +327,66 @@ function manualTab(){
     '<label class="f">Phone<input type="text" id="m-phone" maxlength="20" value="' + esc(m.phone) + '"></label>' +
     '<label class="f">Dedication<input type="text" id="m-note" maxlength="60" value="' + esc(m.note) + '"></label>' +
     '</div><button class="btn" id="m-add" style="align-self:flex-start"' + (m.slot ? "" : " disabled") + '>Add and show on TV</button></div>';
+}
+
+// ---------- Sign-off spreadsheet (current mode, columns A–O) ----------
+function parseCsv(text){
+  text = text.replace(/^﻿/, ""); var rows = [], row = [], cell = "", q = false;
+  for (var i = 0; i < text.length; i++){
+    var c = text[i];
+    if (q){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ","){ row.push(cell); cell = ""; }
+    else if (c === "\n"){ row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length){ row.push(cell.replace(/\r$/, "")); rows.push(row); }
+  return rows;
+}
+var excelJsReady = null;
+function loadExcelJs(){
+  if (window.ExcelJS) return Promise.resolve();
+  if (!excelJsReady) excelJsReady = new Promise(function(res, rej){ var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"; s.onload = res; s.onerror = function(){ excelJsReady = null; rej(new Error("load")); }; document.head.appendChild(s); });
+  return excelJsReady;
+}
+function signoffSheet(csv, mode){
+  var all = parseCsv(csv), head = all[0].slice(0, 15), data = all.slice(1).filter(function(r){ return r.length > 1; }).map(function(r){ return r.slice(0, 15); });
+  var now = new Date(), when = now.toLocaleString("en-SG", { timeZone: "Asia/Singapore", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+  var numCols = [6, 7], paidIx = 7, statusIx = 2;
+  var paidRows = data.filter(function(r){ return /^(paid|unplaced)$/.test(r[statusIx]); });
+  var totalPaid = paidRows.reduce(function(t, r){ return t + (Number(r[paidIx] || r[6]) || 0); }, 0);
+  return loadExcelJs().then(function(){
+    var wb = new ExcelJS.Workbook(); wb.creator = "Masjid Al-Abdul Razak"; wb.created = now;
+    var ws = wb.addWorksheet((mode === "live" ? "Live" : "Test") + " bookings", { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+    var thin = { style: "thin", color: { argb: "FFDDD0B4" } };
+    ws.mergeCells("A1:O1"); ws.getCell("A1").value = "Masjid Al-Abdul Razak · Ramadan Infaq 1448H · " + (mode === "live" ? "Live" : "Test") + " bookings"; ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF092E6E" } };
+    ws.mergeCells("A2:O2"); ws.getCell("A2").value = "Pulled on: " + when + " (Singapore time)"; ws.getCell("A2").font = { size: 11 };
+    ws.mergeCells("A3:O3"); ws.getCell("A3").value = data.length + " bookings · " + paidRows.length + " paid · Total paid: $" + totalPaid.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); ws.getCell("A3").font = { size: 11, color: { argb: "FF5B6159" } };
+    var hr = ws.addRow([]); hr = ws.getRow(5); hr.values = head; hr.font = { bold: true, color: { argb: "FF1C2420" } };
+    hr.eachCell(function(c){ c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F1E3" } }; c.border = { top: thin, bottom: thin, left: thin, right: thin }; c.alignment = { vertical: "middle", wrapText: true }; });
+    data.forEach(function(r){
+      var vals = r.map(function(v, i){ if (numCols.indexOf(i) >= 0 && v !== "" && !isNaN(Number(v))) return Number(v); if (i === 3 && v !== "" && !isNaN(Number(v))) return Number(v); return v.replace(/^'(?=[=+\-@])/, ""); });
+      var row = ws.addRow(vals);
+      row.eachCell({ includeEmpty: true }, function(c, col){ c.border = { top: thin, bottom: thin, left: thin, right: thin }; if (col === 7 || col === 8) c.numFmt = '"$"#,##0.00'; });
+    });
+    ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5 + data.length, column: 15 } };
+    ws.views = [{ state: "frozen", ySplit: 5 }];
+    [18, 8, 10, 8, 12, 12, 11, 11, 22, 8, 22, 26, 13, 9, 15].forEach(function(w, i){ ws.getColumn(i + 1).width = w; });
+    // Signature block: two columns, each with a ruled line to sign on.
+    var r0 = 5 + data.length + 2, line = { bottom: { style: "thin", color: { argb: "FF1C2420" } } };
+    [["Submitted by (name):", "Checked by (name):"], ["Signature:", "Signature:"]].forEach(function(pair, k){
+      var rn = r0 + k * 2; ws.getRow(rn).height = 26;
+      ws.getCell("A" + rn).value = pair[0]; ws.getCell("A" + rn).font = { bold: true }; ws.getCell("A" + rn).alignment = { vertical: "bottom" };
+      ws.mergeCells("B" + rn + ":E" + rn); ws.getCell("B" + rn).border = line;
+      ws.mergeCells("H" + rn + ":I" + rn); ws.getCell("H" + rn).value = pair[1]; ws.getCell("H" + rn).font = { bold: true }; ws.getCell("H" + rn).alignment = { vertical: "bottom" };
+      ws.mergeCells("J" + rn + ":M" + rn); ws.getCell("J" + rn).border = line;
+    });
+    return wb.xlsx.writeBuffer();
+  }).then(function(buf){
+    var stamp = new Date(now.getTime() + 8 * 3600e3).toISOString().slice(0, 16).replace("T", "-").replace(":", "");
+    var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "ramadan-infaq-1448h-" + mode + "-" + stamp + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  });
 }
 
 // ---------- Settings ----------
@@ -345,7 +405,7 @@ function settingsTab(){
     '<div class="row"><label class="f">1 Ramadan 1448H<input type="date" id="s-start" value="' + esc(c.startDate) + '"></label><label class="f">Hold time (minutes)<input type="text" id="s-hold" value="' + esc(c.holdMinutes) + '" style="width:90px"></label><button class="btn line" id="s-save" style="align-self:flex-end">Save</button></div></div>' +
     '<div class="card"><h2>Payment mode</h2><p style="margin:0">Now: <span class="tag p-' + c.mode + '">' + (c.mode === "live" ? "Live" : "Test (HitPay sandbox)") + '</span>. Bookings made in one mode are kept apart from the other, so test bookings never show on the live board.</p>' +
     '<div class="row"><input type="text" id="s-confirm" placeholder="Type ' + (c.mode === "live" ? "TEST" : "LIVE") + ' to confirm" aria-label="Confirm mode change"><button class="btn warn" id="s-mode">Switch to ' + (c.mode === "live" ? "test mode" : "live payments") + '</button></div></div>' +
-    '<div class="card"><h2>Download for reconciliation</h2><p class="muted" style="margin:0">A spreadsheet (opens in Excel) of every booking: reference, amounts, HitPay IDs, bank reference, paid time, reconciled and email status. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
+    '<div class="card"><h2>Download for reconciliation</h2><p class="muted" style="margin:0"><b>Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</b> gives an Excel sheet for sign-off: columns A to O (reference to payment method), the day and time it was pulled, the total paid, and lines for Submitted by, Checked by and signatures. <b>Download everything</b> gives every column for every booking, test and live. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
 }
 
 function wire(){
@@ -402,7 +462,7 @@ function wire(){
     $("s-save").onclick = function(){ act({ action: "config", startDate: $("s-start").value, holdMinutes: $("s-hold").value }, "Saved."); };
     $("s-mode").onclick = function(){ var want = S.cfg.mode === "live" ? "TEST" : "LIVE"; if ($("s-confirm").value.trim().toUpperCase() !== want){ S.err = "Type " + want + " in the box to confirm."; render(); return; } act({ action: "config", mode: S.cfg.mode === "live" ? "sandbox" : "live" }, "Payment mode changed."); };
     var dl = function(mode){ api({ action: "export", mode: mode }).then(function(r){ if (!r.csv) { S.err = "Export failed."; render(); return; } download(r.csv, "ramadan-infaq-1448h-" + (mode || S.cfg.mode) + "-" + new Date().toISOString().slice(0,10) + ".csv"); }).catch(function(){ S.err = "Export failed."; render(); }); };
-    $("x-cur").onclick = function(){ dl(""); };
+    $("x-cur").onclick = function(e){ var btn = e.target; btn.disabled = true; btn.textContent = "Preparing…"; api({ action: "export", mode: "" }).then(function(r){ if (!r.csv) throw new Error("export"); return signoffSheet(r.csv, S.cfg.mode); }).catch(function(){ S.err = "Download failed. Check the connection and try again."; }).then(function(){ render(); }); };
     $("x-all").onclick = function(){ dl("all"); };
   }
 }
