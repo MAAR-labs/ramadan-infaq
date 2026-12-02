@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Ramadan Infaq 1448H · TV</title>
+<link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Amiri:wght@700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -16,7 +17,7 @@ body{font-family:Poppins,"Helvetica Neue",Arial,sans-serif;color:#fff}
 .stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;display:grid;grid-template-rows:146px 1fr 80px;overflow:hidden;background:var(--deep)}
 .top{display:grid;grid-template-columns:560px 1fr 540px;align-items:center;gap:24px;padding:0 44px;border-bottom:2px solid var(--gold);background:var(--forest)}
 .lock{display:flex;align-items:center;gap:18px}
-.logo{width:84px;height:84px;flex:none;background:var(--maar);display:grid;place-items:center;font-size:12px;font-weight:600;letter-spacing:.1em;outline:1px dashed #fff;outline-offset:-7px}
+.logo{width:84px;height:84px;flex:none;display:block;border-radius:8px}
 .lock b{display:block;font-size:30px;font-weight:600;line-height:1.1}
 .lock i{display:block;font-size:17px;color:var(--muted)}
 .mid-h{text-align:center}
@@ -122,7 +123,7 @@ body{font-family:Poppins,"Helvetica Neue",Arial,sans-serif;color:#fff}
 <body>
 <div class="stage" id="stage">
   <header class="top">
-    <div class="lock"><div class="logo">LOGO</div><div><b>Masjid Al-Abdul Razak</b><i>Masjid Pilihan Ulama'</i></div></div>
+    <div class="lock"><img class="logo" src="/logo.png" alt="" width="84" height="84"><div><b>Masjid Al-Abdul Razak</b><i>Masjid Pilihan Ulama'</i></div></div>
     <div class="mid-h"><div class="ar">رَمَضَانُ كَرِيمٌ</div><h1 id="tDay">Ramadan Infaq 1448H</h1><p id="tDate"></p></div>
     <div class="total"><small>Total infaq collected</small><div class="row"><strong id="tTotal">$0</strong><span class="of" id="tOf"></span></div><div class="bar"><i id="tBar" style="width:0"></i></div></div>
   </header>
@@ -135,7 +136,7 @@ body{font-family:Poppins,"Helvetica Neue",Arial,sans-serif;color:#fff}
       <div class="scene" data-s="3"><h2>Slots still <em>open</em></h2><p class="sub" id="s3s"></p><div class="left" id="s3g"></div></div>
     </section>
     <aside class="side">
-      <div class="qr-card"><div class="qr" id="qr"></div><div><h3>Scan to book your slot</h3><p>Pick a day and an open slot, pay by PayNow, and your name appears here within seconds.</p></div></div>
+      <div class="qr-card"><div class="qr" id="qr"></div><div><h3>Scan to book your slot</h3><p>Pick a day and an open slot, pay by PayNow or card, and your name appears here within seconds. You can also give any amount.</p></div></div>
       <div class="legend" id="legend"></div>
       <div class="feed"><h4><span class="dot" id="dot"></span><span id="feedT">Latest infaq</span></h4><ul id="feed"></ul></div>
     </aside>
@@ -152,9 +153,9 @@ var API = "https://www.alabdulrazak.com/_functions/";
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
 var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
-var money = function(n){ return "$" + Math.round(n).toLocaleString("en-SG"); };
+var money = function(n){ n = Number(n) || 0; return "$" + n.toLocaleString("en-SG", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
 var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], DAYN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-var tc = function(a){ return "var(--t" + a + ")"; };
+var tc = function(a){ return [100, 250, 300, 400, 500].indexOf(Number(a)) >= 0 ? "var(--t" + a + ")" : "var(--gold)"; };
 var B = null, seen = null, viewDay = 0, manualDay = false, failures = 0;
 function fit(){ var s = Math.min(innerWidth/1920, innerHeight/1080); $("stage").style.transform = "translate(-50%,-50%) scale(" + s + ")"; }
 addEventListener("resize", fit); fit();
@@ -193,7 +194,7 @@ function render(){
   $("s3s").textContent = openTotal + " slots still open across the coming days. Gold-edged days are the last 10 nights.";
   var tiers = []; B.days.forEach(function(x){ x.slots.forEach(function(s){ if (tiers.indexOf(s.a) < 0) tiers.push(s.a); }); });
   setOnce($("legend"), tiers.sort(function(a,b){ return a-b; }).map(function(a){ return '<span style="--c:' + tc(a) + '">$' + a + '</span>'; }).join("") + '<span style="--c:transparent">dashed = open slot</span>');
-  setOnce($("feed"), B.recent.slice(0, 7).map(function(r){ return '<li><b>' + esc(r.n) + '</b><span class="amt" style="--c:' + tc(r.a) + '">' + money(r.a) + '</span><small>Day ' + r.day + '</small><time>' + ago(r.at) + '</time></li>'; }).join("") || '<li><b>Waiting for the first donation</b></li>');
+  setOnce($("feed"), B.recent.slice(0, 7).map(function(r){ return '<li><b>' + esc(r.n) + '</b><span class="amt" style="--c:' + tc(r.a) + '">' + money(r.a) + '</span><small>' + (r.g ? "Any amount" : "Day " + r.day) + '</small><time>' + ago(r.at) + '</time></li>'; }).join("") || '<li><b>Waiting for the first donation</b></li>');
   var tn = day.slots.filter(function(s){ return s.s === "p"; }).map(function(s){ return esc(s.n) + " · " + money(s.a); });
   var items = (tn.length ? tn : ["May your infaq be a source of barakah and goodness"]).map(function(x){ return "<span>✦ " + x + "</span>"; }).join("");
   var tr = $("track"); if (tr.dataset.sig !== items){ tr.dataset.sig = items; tr.innerHTML = items + items; tr.style.setProperty("--mq", Math.max(30, tn.length * 5) + "s"); }
@@ -235,10 +236,10 @@ function nextAnn(){
   var r = queue.shift(); if (!r){ busy = false; return; }
   busy = true;
   $("annWho").textContent = r.n;
-  $("annWhat").innerHTML = "has donated <b>" + money(r.a) + "</b> for Day " + r.day + " of Ramadan";
+  $("annWhat").innerHTML = r.g ? "has given <b>" + money(r.a) + "</b> to the Ramadan infaq" : "has donated <b>" + money(r.a) + "</b> for Day " + r.day + " of Ramadan";
   $("annNote").hidden = !r.note; $("annNote").textContent = r.note ? "“" + r.note + "”" : "";
   freshKey = r.k;
-  if (r.day === viewDay && sceneIx !== 0) showScene(0);
+  if (!r.g && r.day === viewDay && sceneIx !== 0) showScene(0);
   render();
   $("ann").classList.add("on");
   setTimeout(function(){ $("ann").classList.remove("on"); setTimeout(nextAnn, 900); }, 7000);
