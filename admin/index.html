@@ -98,7 +98,7 @@ var store = { get: function(k){ try { return localStorage.getItem(k); } catch(_)
 var key = ""; try { key = sessionStorage.getItem("infaq.admin") || ""; } catch(_){}
 var seenAt = Number(store.get("infaq.seenAt")) || (Date.now() - 3600e3);
 var S = { tab: "live", rows: [], cfg: null, board: null, f: { q: "", status: "active", day: "" }, dq: "", armed: "", msg: "", err: "", chime: store.get("infaq.chime") === "1", knownPaid: null, testRes: null,
-  man: { day: 1, slot: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: "cash", bankRef: "", note: "" }, editing: "", moving: "" };
+  man: { day: 1, slot: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: "cash", bankRef: "", note: "" }, editing: "", moving: "", mv: { day: 1, amt: 0, key: "", ok: false } };
 var STATUS = { held: "Waiting for payment", paid: "Paid", review: "Needs review", unplaced: "Paid, no slot", released: "Released", cancelled: "Cancelled", error: "Error" };
 
 function api(body){
@@ -129,6 +129,11 @@ function evTime(b){ var p = b.paidAt ? new Date(b.paidAt).getTime() : 0; return 
 function ago(t){ var s = Math.max(0, (Date.now() - t) / 1000); if (s < 60) return "just now"; if (s < 3600) return Math.floor(s/60) + " min ago"; if (s < 86400) return Math.floor(s/3600) + " h ago"; return Math.floor(s/86400) + " d ago"; }
 function clock(t){ var d = new Date(t); return d.toLocaleTimeString("en-SG", { hour: "numeric", minute: "2-digit" }); }
 function nameOf(b){ return b.anonymous ? "Hamba Allah" : (b.displayName || "Hamba Allah"); }
+var MONS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function gdate(d){ var t = new Date(Date.parse((S.board && S.board.startDate || "2027-02-08") + "T00:00:00+08:00") + (d-1)*864e5 + 8*3600e3); return DAYS[t.getUTCDay()] + " " + t.getUTCDate() + " " + MONS[t.getUTCMonth()]; }
+function dayLabel(d){ return d + " Ramadan · " + gdate(d); }
+var TIERS = [100, 250, 300, 400, 500];
+function openOf(day, amt){ return slotsOf(day).filter(function(s){ return s.s === "o" && (!amt || s.a === amt); }); }
 function slotTxt(k){ return k === "general" ? "Any amount (no slot)" : String(k || "").replace(/-/g, "·"); }
 function needsSticker(b){ return (b.status === "paid" && !b.sticker) || (b.status === "cancelled" && b.stickerTask === "remove"); }
 function newCount(){ return S.rows.filter(function(b){ return isPaid(b) && evTime(b) > seenAt; }).length; }
@@ -160,9 +165,9 @@ function render(){
   if (S.err) h += '<div class="msg e" role="alert">' + esc(S.err) + '</div>';
   if (attention.length) h += '<div class="msg e">' + attention.length + ' booking(s) need attention: ' + attention.map(function(b){ return esc(b._id) + " (" + esc(STATUS[b.status] || b.status) + ")"; }).join(", ") + '. See the admin note in Bookings.</div>';
   h += '<div class="stats"><div class="dark"><b>' + money(collected) + '</b><span>collected of ' + money(S.board.target) + '</span></div><div><b>' + paid.filter(function(b){ return !isGen(b); }).length + ' / ' + S.board.slotCount + '</b><span>slots paid' + (paid.some(isGen) ? ' · ' + paid.filter(isGen).length + ' any-amount gifts' : '') + '</span></div><div><b>' + donors + '</b><span>donors</span></div><div><b>' + tasks.length + '</b><span>stickers to do</span></div><div><b>' + waiting + '</b><span>waiting for payment now</span></div><div><b>' + unrec + '</b><span>paid, not yet reconciled</span></div></div>';
-  var tabs = [["live", "Just in", nNew], ["stickers", "Sticker tasks", tasks.length], ["bookings", "Bookings"], ["donors", "Donors"], ["manual", "Add cash / bank"], ["settings", "Settings, email & export"]];
+  var tabs = [["live", "Just in", nNew], ["stickers", "Sticker tasks", tasks.length], ["bookings", "Bookings"], ["avail", "Availability"], ["donors", "Donors"], ["manual", "Add cash / bank"], ["settings", "Settings, email & export"]];
   h += '<div class="tabs" id="tabs" role="tablist">' + tabs.map(function(t){ return '<button role="tab" data-t="' + t[0] + '" class="' + (S.tab === t[0] ? "sel" : "") + '">' + t[1] + (t[2] ? '<span class="cnt">' + t[2] + '</span>' : "") + '</button>'; }).join("") + '</div>';
-  h += ({ live: liveTab, stickers: function(){ return stickersTab(tasks); }, bookings: bookingsTab, donors: donorsTab, manual: manualTab, settings: settingsTab })[S.tab]();
+  h += ({ live: liveTab, stickers: function(){ return stickersTab(tasks); }, bookings: bookingsTab, avail: availTab, donors: donorsTab, manual: manualTab, settings: settingsTab })[S.tab]();
   h += '</div>';
   $("app").innerHTML = h;
   $("rf").onclick = function(){ S.msg = ""; S.err = ""; refresh(); };
@@ -232,22 +237,45 @@ function bookingsTab(){
     var name = b.anonymous ? "Hamba Allah" + (b.displayName ? ' <small>(' + esc(b.displayName) + ')</small>' : "") : esc(b.displayName);
     if (S.editing === b._id) name = '<input type="text" id="en" maxlength="32" value="' + esc(b.displayName) + '" style="width:160px"><label style="display:block;font-size:12px"><input type="checkbox" id="ea"' + (b.anonymous ? " checked" : "") + '> Hamba Allah</label><button class="btn sm" data-save="' + esc(b._id) + '" style="margin-top:4px">Save</button>';
     var move = "";
-    if (S.moving === b._id){
-      var opts = slotsOf(b.day).filter(function(s){ return s.s === "o" && s.a === b.amount; });
-      move = '<div style="margin-top:6px"><select id="mv">' + opts.map(function(s){ return '<option value="' + s.k + '">' + slotTxt(s.k) + '</option>'; }).join("") + '</select> <input type="text" id="mvd" placeholder="or other day #" style="width:110px"> <button data-mvgo="' + esc(b._id) + '" class="btn sm">Move</button></div>';
-    }
+    if (S.moving === b._id) move = movePanel(b);
     return '<tr><td><code>' + esc(b._id) + '</code><br><small>' + (isGen(b) ? "Any amount (no slot)" : 'Day ' + b.day + ' · ' + esc(slotTxt(b.slotKey))) + '</small></td>' +
       '<td>' + name + (b.note ? '<br><small>“' + esc(b.note) + '”</small>' : "") + '</td>' +
       '<td>' + esc(b.donorName || "") + '<br><small>' + esc(b.email || "") + (b.phone ? " · " + esc(b.phone) : "") + '</small></td>' +
       '<td class="num">' + money(b.amount) + (b.amountPaid && Number(b.amountPaid) !== Number(b.amount) ? '<br><small>paid ' + money(b.amountPaid) + '</small>' : "") + '</td>' +
-      '<td><span class="tag p-' + esc(b.status) + '">' + esc(STATUS[b.status] || b.status) + '</span>' + (b.adminNote ? '<br><small>' + esc(b.adminNote) + '</small>' : "") + '</td>' +
+      '<td><span class="tag p-' + esc(b.status) + '">' + esc(STATUS[b.status] || b.status) + '</span>' + (b.balanceDue > 0 ? '<br><span class="tag p-held" style="margin-top:4px">Collect ' + money(b.balanceDue) + '</span>' : b.balanceDue < 0 ? '<br><span class="tag p-review" style="margin-top:4px">Refund ' + money(-b.balanceDue) + '</span>' : "") + (b.adminNote ? '<br><small>' + esc(b.adminNote) + '</small>' : "") + '</td>' +
       '<td><small>' + esc(b.source || "") + (b.method ? " · " + esc(b.method) : "") + '<br>' + esc(b.hitpayPaymentId || b.bankRef || "") + (b.paidAt ? '<br>' + esc(new Date(b.paidAt).toLocaleString("en-SG")) : "") + '</small></td>' +
       '<td>' + mailCell(b) + '</td>' +
       '<td>' + (paidRow ? '<label><input type="checkbox" data-rec="' + esc(b._id) + '"' + (b.reconciled ? " checked" : "") + '> Yes</label>' : "") + '</td>' +
-      '<td><div class="acts">' + (paidRow ? '<button data-edit="' + esc(b._id) + '">Edit name</button>' + (isGen(b) ? "" : '<button data-move="' + esc(b._id) + '">Move</button>') : "") + (b.status === "held" ? '<button data-rck="' + esc(b._id) + '">Check HitPay</button>' : "") + (/paid|held|unplaced|review/.test(b.status) ? '<button data-rel="' + esc(b._id) + '" class="' + (S.armed === b._id ? "arm" : "") + '">' + (S.armed === b._id ? "Confirm" : isGen(b) ? "Cancel gift" : "Release slot") + '</button>' : "") + '</div>' + move + '</td></tr>';
+      '<td><div class="acts">' + (b.balanceDue ? '<button data-settle="' + esc(b._id) + '">Balance settled</button>' : "") + (paidRow ? '<button data-edit="' + esc(b._id) + '">Edit name</button>' + (isGen(b) ? "" : '<button data-move="' + esc(b._id) + '">Move</button>') : "") + (b.status === "held" ? '<button data-rck="' + esc(b._id) + '">Check HitPay</button>' : "") + (/paid|held|unplaced|review/.test(b.status) ? '<button data-rel="' + esc(b._id) + '" class="' + (S.armed === b._id ? "arm" : "") + '">' + (S.armed === b._id ? "Confirm" : isGen(b) ? "Cancel gift" : "Release slot") + '</button>' : "") + '</div>' + move + '</td></tr>';
   }).join("") + (list.length ? "" : '<tr><td colspan="9" class="muted">No bookings match.</td></tr>') + '</tbody></table></div>';
   h += '<p class="muted" style="margin:0">Releasing a paid slot frees it on the board. Refund the donor in HitPay or by bank transfer separately.</p>';
   return h;
+}
+
+// ---------- Change slot ----------
+function movePanel(b){
+  var m = S.mv, days = Array.from({ length: 30 }, function(_, i){ return i + 1; });
+  var tiersOpen = TIERS.map(function(a){ return [a, openOf(m.day, a).length]; }).filter(function(t){ return t[1] > 0 || t[0] === b.amount; });
+  if (!m.amt) m.amt = openOf(m.day, b.amount).length ? b.amount : ((tiersOpen.filter(function(t){ return t[1] > 0; })[0] || [0])[0]);
+  var open = openOf(m.day, m.amt);
+  if (!open.some(function(s){ return s.k === m.key; })) m.key = open.length ? open[0].k : "";
+  var diff = m.amt && m.amt !== b.amount, paid = Number(b.amountPaid || b.amount), bal = m.amt - paid;
+  return '<div class="card" style="margin-top:8px;padding:14px;gap:8px;min-width:320px">' +
+    '<b style="font-weight:500">Change slot for ' + esc(nameOf(b)) + '</b><small>Now: ' + dayLabel(b.day) + ' · ' + esc(slotTxt(b.slotKey)) + ' · ' + money(b.amount) + '</small>' +
+    '<label class="f">Date<select id="mv-day">' + days.map(function(d){ var n = openOf(d).length, same = openOf(d, b.amount).length; return '<option value="' + d + '"' + (d === m.day ? " selected" : "") + (n ? "" : " disabled") + '>' + dayLabel(d) + ' — ' + (n ? n + ' open' + (same ? ' (' + same + ' × ' + money(b.amount) + ')' : ' (no ' + money(b.amount) + ')') : 'full') + '</option>'; }).join("") + '</select></label>' +
+    '<label class="f">Amount<select id="mv-amt">' + tiersOpen.map(function(t){ return '<option value="' + t[0] + '"' + (t[0] === m.amt ? " selected" : "") + (t[1] ? "" : " disabled") + '>' + money(t[0]) + ' — ' + (t[1] ? t[1] + ' open' : 'none open') + (t[0] === b.amount ? ' (same as now)' : '') + '</option>'; }).join("") + '</select></label>' +
+    '<label class="f">Slot<select id="mv-slot">' + (open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === m.key ? " selected" : "") + '>' + slotTxt(s.k) + '</option>'; }).join("") || '<option value="">No open slot</option>') + '</select></label>' +
+    (diff ? '<label class="chk" style="font-size:12px;align-items:flex-start"><input type="checkbox" id="mv-ok"' + (m.ok ? " checked" : "") + '> <span>The amount changes from ' + money(b.amount) + ' to ' + money(m.amt) + '. ' + (bal > 0 ? 'Collect <b>' + money(bal) + '</b> more from the donor.' : 'Refund <b>' + money(-bal) + '</b> to the donor.') + ' The booking will show this balance until you mark it settled.</span></label>' : "") +
+    '<div class="row"><button class="btn sm" id="mv-go"' + ((!m.key || (diff && !m.ok)) ? " disabled" : "") + '>Move</button><button class="btn line sm" id="mv-cancel">Cancel</button></div></div>';
+}
+
+// ---------- Availability ----------
+function availTab(){
+  var tot = 0;
+  var rows = Array.from({ length: 30 }, function(_, i){ var d = i + 1; var cells = TIERS.map(function(a){ var all = slotsOf(d).filter(function(s){ return s.a === a; }).length, o = openOf(d, a).length; tot += o; return all ? '<td class="num" style="' + (o ? "" : "color:var(--muted)") + '">' + (o ? '<b style="font-weight:600;color:var(--forest)">' + o + '</b>' : '0') + ' / ' + all + '</td>' : '<td class="num muted">–</td>'; }).join("");
+    var o = openOf(d).length; return '<tr' + (d > 20 ? ' style="background:#FFFCF3"' : '') + '><td><b style="font-weight:500">' + d + ' Ramadan</b> <small>' + gdate(d) + '</small></td>' + cells + '<td class="num"><b style="font-weight:600">' + o + '</b> / ' + slotsOf(d).length + '</td></tr>'; }).join("");
+  return '<p class="muted" style="margin:0">Open slots / total for each night and amount. ' + tot + ' slots are still open. Use this when a donor wants to change date or amount, then use <b>Move</b> on their booking in the Bookings tab.</p>' +
+    '<div class="tbl"><table style="min-width:720px"><thead><tr><th>Night</th>' + TIERS.map(function(a){ return '<th class="num">' + money(a) + '</th>'; }).join("") + '<th class="num">All</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 
 // ---------- Donors ----------
@@ -287,7 +315,7 @@ function manualTab(){
   var m = S.man, open = slotsOf(m.day).filter(function(s){ return s.s === "o"; });
   if (m.slot !== "general" && !open.some(function(s){ return s.k === m.slot; })) m.slot = open.length ? open[0].k : "";
   return '<div class="card"><h2>Add a cash or bank-transfer donation</h2><p class="muted" style="margin:0">Use this when someone pays at the office or by bank transfer. The name goes on the TV and into Sticker tasks straight away, and the donor gets the receipt email if you add their email.</p><div class="grid2">' +
-    '<label class="f">Day<select id="m-day">' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (m.day === i+1 ? " selected" : "") + '>Day ' + (i+1) + '</option>'; }).join("") + '</select></label>' +
+    '<label class="f">Day<select id="m-day">' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (m.day === i+1 ? " selected" : "") + '>' + dayLabel(i+1) + ' — ' + openOf(i+1).length + ' open</option>'; }).join("") + '</select></label>' +
     '<label class="f">Open slot<select id="m-slot"><option value="general"' + (m.slot === "general" ? " selected" : "") + '>Any amount (no slot, TV only)</option>' + (open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === m.slot ? " selected" : "") + '>' + slotTxt(s.k) + ' · ' + money(s.a) + '</option>'; }).join("") || '<option value="">No open slots</option>') + '</select></label>' +
     (m.slot === "general" ? '<label class="f">Amount (SGD)<input type="text" id="m-amount" inputmode="decimal" value="' + esc(m.amount || "") + '"></label>' : "") +
     '<label class="f">Paid by<select id="m-source"><option value="cash"' + (m.source === "cash" ? " selected" : "") + '>Cash</option><option value="bank"' + (m.source === "bank" ? " selected" : "") + '>Bank transfer / PayNow to UEN</option></select></label>' +
@@ -336,13 +364,21 @@ function wire(){
     on("[data-mail]", "onclick", function(e){ e.target.disabled = true; e.target.textContent = "Sending…"; act({ action: "resendEmail", ref: e.target.dataset.mail }, "Email sent again. Check the Email column for the result."); });
     on("[data-edit]", "onclick", function(e){ S.editing = e.target.dataset.edit; S.moving = ""; render(); });
     on("[data-save]", "onclick", function(e){ var ref = e.target.dataset.save; S.editing = ""; act({ action: "update", ref: ref, displayName: $("en").value, anonymous: $("ea").checked }, "Name updated. If the sticker was already up, it's now in Sticker tasks to replace."); });
-    on("[data-move]", "onclick", function(e){ S.moving = e.target.dataset.move; S.editing = ""; render(); });
-    on("[data-mvgo]", "onclick", function(e){
-      var ref = e.target.dataset.mvgo, b = S.rows.filter(function(x){ return x._id === ref; })[0], d = parseInt($("mvd").value, 10), k = $("mv").value;
-      if (d >= 1 && d <= 30){ var s = slotsOf(d).filter(function(x){ return x.s === "o" && x.a === b.amount; })[0]; if (!s){ S.err = "Day " + d + " has no open " + money(b.amount) + " slot."; render(); return; } k = s.k; }
-      if (!k){ S.err = "No open slot of the same amount."; render(); return; }
-      S.moving = ""; act({ action: "move", ref: ref, slotKey: k }, "Moved to " + slotTxt(k) + ".");
-    });
+    on("[data-move]", "onclick", function(e){ var b = S.rows.filter(function(x){ return x._id === e.target.dataset.move; })[0]; S.moving = b._id; S.editing = ""; S.mv = { day: b.day >= 1 ? b.day : 1, amt: b.amount, key: "", ok: false }; render(); });
+    if ($("mv-day")){
+      $("mv-day").onchange = function(e){ S.mv.day = +e.target.value; S.mv.amt = 0; S.mv.key = ""; S.mv.ok = false; render(); };
+      $("mv-amt").onchange = function(e){ S.mv.amt = +e.target.value; S.mv.key = ""; S.mv.ok = false; render(); };
+      $("mv-slot").onchange = function(e){ S.mv.key = e.target.value; };
+      if ($("mv-ok")) $("mv-ok").onchange = function(e){ S.mv.ok = e.target.checked; $("mv-go").disabled = !S.mv.ok; };
+      $("mv-cancel").onclick = function(){ S.moving = ""; render(); };
+      $("mv-go").onclick = function(){
+        var ref = S.moving, b = S.rows.filter(function(x){ return x._id === ref; })[0], k = S.mv.key;
+        if (!k){ S.err = "Choose an open slot."; render(); return; }
+        var diff = S.mv.amt !== b.amount;
+        S.moving = ""; act({ action: "move", ref: ref, slotKey: k, allowAmountChange: diff }, "Moved to " + dayLabel(S.mv.day) + ", slot " + slotTxt(k) + "." + (diff ? " Check the balance shown on the booking." : "") + " Use Resend in the Email column to send the donor an updated receipt.");
+      };
+    }
+    on("[data-settle]", "onclick", function(e){ var ref = e.target.dataset.settle; act({ action: "settleBalance", ref: ref }, "Balance marked as settled."); });
     on("[data-rck]", "onclick", function(e){ act({ action: "recheck", ref: e.target.dataset.rck }, "Checked with HitPay."); });
     on("[data-rel]", "onclick", function(e){ var ref = e.target.dataset.rel; if (S.armed !== ref){ S.armed = ref; render(); return; } S.armed = ""; act({ action: "release", ref: ref }, "Slot released."); });
   }
