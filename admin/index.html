@@ -356,7 +356,7 @@ function loadExcelJs(){
   return excelJsReady;
 }
 function signoffSheet(csv, mode){
-  var all = parseCsv(csv), head = all[0].slice(0, 15), data = all.slice(1).filter(function(r){ return r.length > 1 && /^(paid|unplaced)$/.test(r[2]); }).map(function(r){ return r.slice(0, 15); });
+  var all = parseCsv(csv), head = all[0].slice(0, 16), data = all.slice(1).filter(function(r){ return r.length > 1 && /^(paid|unplaced)$/.test(r[2]); }).map(function(r){ return r.slice(0, 16); });
   var now = new Date(), when = now.toLocaleString("en-SG", { timeZone: "Asia/Singapore", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
   var numCols = [6, 7], paidIx = 7, statusIx = 2;
   var paidRows = data.filter(function(r){ return /^(paid|unplaced)$/.test(r[statusIx]); });
@@ -365,9 +365,9 @@ function signoffSheet(csv, mode){
     var wb = new ExcelJS.Workbook(); wb.creator = "Masjid Al-Abdul Razak"; wb.created = now;
     var ws = wb.addWorksheet((mode === "live" ? "Live" : "Test") + " bookings", { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
     var thin = { style: "thin", color: { argb: "FFDDD0B4" } };
-    ws.mergeCells("A1:O1"); ws.getCell("A1").value = "Masjid Al-Abdul Razak · Ramadan Infaq 1448H · " + (mode === "live" ? "Live" : "Test") + " bookings"; ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF092E6E" } };
-    ws.mergeCells("A2:O2"); ws.getCell("A2").value = "Pulled on: " + when + " (Singapore time)"; ws.getCell("A2").font = { size: 11 };
-    ws.mergeCells("A3:O3"); ws.getCell("A3").value = paidRows.length + " paid bookings (cancelled, released and unpaid ones left out) · Total paid: $" + totalPaid.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); ws.getCell("A3").font = { size: 11, color: { argb: "FF5B6159" } };
+    ws.mergeCells("A1:P1"); ws.getCell("A1").value = "Masjid Al-Abdul Razak · Ramadan Infaq 1448H · " + (mode === "live" ? "Live" : "Test") + " bookings"; ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF092E6E" } };
+    ws.mergeCells("A2:P2"); ws.getCell("A2").value = "Pulled on: " + when + " (Singapore time)"; ws.getCell("A2").font = { size: 11 };
+    ws.mergeCells("A3:P3"); ws.getCell("A3").value = paidRows.length + " paid bookings (cancelled, released and unpaid ones left out) · Total paid: $" + totalPaid.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); ws.getCell("A3").font = { size: 11, color: { argb: "FF5B6159" } };
     var hr = ws.addRow([]); hr = ws.getRow(5); hr.values = head; hr.font = { bold: true, color: { argb: "FF1C2420" } };
     hr.eachCell(function(c){ c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F1E3" } }; c.border = { top: thin, bottom: thin, left: thin, right: thin }; c.alignment = { vertical: "middle", wrapText: true }; });
     data.forEach(function(r){
@@ -375,9 +375,9 @@ function signoffSheet(csv, mode){
       var row = ws.addRow(vals);
       row.eachCell({ includeEmpty: true }, function(c, col){ c.border = { top: thin, bottom: thin, left: thin, right: thin }; if (col === 7 || col === 8) c.numFmt = '"$"#,##0.00'; });
     });
-    ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5 + data.length, column: 15 } };
+    ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5 + data.length, column: 16 } };
     ws.views = [{ state: "frozen", ySplit: 5 }];
-    [18, 8, 10, 8, 12, 12, 11, 11, 22, 8, 22, 26, 13, 9, 15].forEach(function(w, i){ ws.getColumn(i + 1).width = w; });
+    [18, 8, 10, 8, 12, 12, 11, 11, 22, 8, 22, 26, 13, 9, 15, 24].forEach(function(w, i){ ws.getColumn(i + 1).width = w; });
     // Signature block: two columns, each with a ruled line to sign on.
     var r0 = 5 + data.length + 2, line = { bottom: { style: "thin", color: { argb: "FF1C2420" } } };
     [["Submitted by (name):", "Checked by (name):"], ["Signature:", "Signature:"]].forEach(function(pair, k){
@@ -415,7 +415,7 @@ function receiptPage(b){
   if (b.hitpayPaymentId) rows.push(["HitPay payment ID", b.hitpayPaymentId]);
   rows.push(["For", purpose]);
   if (b.note) rows.push(["Description", b.note]);
-  if (b.officer) rows.push(["Received by", b.officer]);
+  rows.push(["Received by", b.officer || (b.source === "online" ? "System" : "—")]);
   var logo = RECEIPT_LOGO, q = (S.board && S.board.queries) || "9116 9461";
   return '<div class="page"><div class="top"><img src="' + logo + '" alt=""><div><h1>Masjid Al-Abdul Razak</h1><p>30 Jalan Ismail, Singapore 419285 · Tel ' + esc(q) + ' · alabdulrazak.com</p></div></div>' +
     '<div class="title"><h2>OFFICIAL RECEIPT</h2><span>جَزَاكَ ٱللَّهُ خَيْرًا</span></div>' +
@@ -533,7 +533,7 @@ function processImport(){
 // ---------- Export report ----------
 function exportTab(){
   var c = S.cfg;
-  return '<div class="card"><h2>Export report</h2><p class="muted" style="margin:0"><b>Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</b> gives an Excel sheet for sign-off: columns A to O (reference to payment method), the day and time it was pulled, the total paid, and lines for Submitted by, Checked by and signatures. <b>Download everything</b> gives every column for every booking, test and live. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
+  return '<div class="card"><h2>Export report</h2><p class="muted" style="margin:0"><b>Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</b> gives an Excel sheet for sign-off: columns A to P (reference to payment method, plus Received by: the officer for manual payments and bank imports, or System for online payments), the day and time it was pulled, the total paid, and lines for Submitted by, Checked by and signatures. <b>Download everything</b> gives every column for every booking, test and live. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
 }
 
 // ---------- Settings ----------
