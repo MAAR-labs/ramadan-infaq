@@ -142,7 +142,15 @@ footer{border-top:1px solid var(--line);padding:48px 0;font-size:14px;color:var(
 footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
 footer b{font-weight:500;color:var(--pine)}
 
-.any{padding:96px 0 0;scroll-margin-top:64px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 32px;max-width:720px}
+.tabs button{display:flex;flex-direction:column;gap:4px;text-align:left;padding:18px 20px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.tabs button b{font-size:18px;font-weight:600;color:var(--navy)}
+.tabs button span{font-size:14px;color:var(--muted)}
+.tabs button.on{border-color:var(--pine);background:var(--pine)}
+.tabs button.on b,.tabs button.on span{color:#fff}
+.tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.panehint{margin:0 0 24px;color:var(--body)}
+#app .panel,#details{scroll-margin-top:80px}
 .anycard{border:1px solid var(--line);border-radius:12px;padding:48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:48px;align-items:start}
 .anycard .copy{display:flex;flex-direction:column;gap:14px}
 .anycard h2{color:var(--navy)}
@@ -231,8 +239,21 @@ footer b{font-weight:500;color:var(--pine)}
 
   <section class="book" id="book">
     <div class="wrap">
-      <div class="head"><h2>Choose a night</h2><p>Nights 1 to 20 have 24 slots each. The last 10 nights have more: 34 on even nights and 43 on odd nights.</p></div>
-      <div id="app" aria-live="polite"><div class="state"><div class="spin"></div><p>Loading the board…</p></div></div>
+      <div class="head"><h2>Book your infaq</h2><p>Choose how you'd like to give.</p></div>
+      <div class="tabs" role="tablist" aria-label="Ways to give">
+        <button type="button" role="tab" id="tabSlot" aria-controls="paneSlot" aria-selected="true" class="on"><b>Book a slot</b><span>Pick a night, $100 to $500</span></button>
+        <button type="button" role="tab" id="tabAny" aria-controls="any" aria-selected="false"><b>Give any amount</b><span>From $1, no slot needed</span></button>
+      </div>
+      <div id="paneSlot" role="tabpanel" aria-labelledby="tabSlot">
+        <p class="panehint">Nights 1 to 20 have 24 slots each. The last 10 nights have more: 34 on even nights and 43 on odd nights.</p>
+        <div id="app" aria-live="polite"><div class="state"><div class="spin"></div><p>Loading the board…</p></div></div>
+      </div>
+      <div id="any" role="tabpanel" aria-labelledby="tabAny" hidden>
+        <div class="anycard">
+          <div class="copy"><span class="eyebrow">Any amount</span><h2>Prefer to give any amount?</h2><p>Not looking for a slot? Give any amount from $1. Your name appears on the masjid TV, it counts towards the $200,000 target, and you get the same email receipt. It isn't placed on the board.</p></div>
+          <div id="anyApp" aria-live="polite"></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -245,15 +266,6 @@ footer b{font-weight:500;color:var(--pine)}
           <div class="tile"><span>Even nights</span><b>34</b><span>22, 24, 26, 28, 30</span></div>
           <div class="tile dark"><span>Odd nights</span><b>43</b><span>21, 23, 25, 27, 29</span></div>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="any" id="any">
-    <div class="wrap">
-      <div class="anycard">
-        <div class="copy"><span class="eyebrow">Any amount</span><h2>Prefer to give any amount?</h2><p>Not looking for a slot? Give any amount from $1. Your name appears on the masjid TV, it counts towards the $200,000 target, and you get the same email receipt. It isn't placed on the board.</p></div>
-        <div id="anyApp" aria-live="polite"></div>
       </div>
     </div>
   </section>
@@ -355,10 +367,7 @@ function render(){
             '<label class="f">Your full name <small>For our records and your receipt. Not shown publicly.</small><input type="text" id="donorName" maxlength="80" autocomplete="name" value="' + esc(st.donorName) + '"></label>' +
           '</div>' +
           '<label class="chk"><input type="checkbox" id="anonymous"' + (st.anonymous ? " checked" : "") + '> Show my name as “Hamba Allah”</label>' +
-          '<div class="grid2">' +
-            '<label class="f">Email <small>HitPay sends your receipt here.</small><input type="email" id="email" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(st.email) + '"></label>' +
-            '<label class="f">Phone (optional) <small>Only if we need to contact you about your slot.</small><input type="tel" id="phone" maxlength="20" autocomplete="tel" value="' + esc(st.phone) + '"></label>' +
-          '</div>' +
+          '<label class="f">Email <small>HitPay sends your receipt here.</small><input type="email" id="email" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(st.email) + '"></label>' +
           '<label class="f">Intention or dedication (optional) <small>Shown briefly on the TV when your name appears.</small><textarea id="note" maxlength="60" placeholder="e.g. For our late parents">' + esc(st.note) + '</textarea></label>' +
           '<div class="hp" aria-hidden="true"><label>Website <input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>' +
           (st.err ? '<div class="msg" role="alert">' + esc(st.err) + '</div>' : "") +
@@ -369,10 +378,10 @@ function render(){
         ) : (st.err ? '<div class="msg" role="alert">' + esc(st.err) + '</div>' : "") + '<p class="note">Tap an open slot to continue.</p>') +
       '</div>' +
     '</div>';
-  $("days").onclick = function(e){ var b = e.target.closest("[data-day]"); if (b && !b.disabled){ st.day = +b.dataset.day; st.key = ""; st.err = ""; render(); } };
-  $("slots").onclick = function(e){ var b = e.target.closest("[data-key]"); if (b){ st.key = b.dataset.key; st.err = ""; render(); var f = $("displayName"); if (f && !f.disabled) f.focus({ preventScroll: true }); var dt = $("details"); if (dt && window.innerWidth < 900) dt.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+  $("days").onclick = function(e){ var b = e.target.closest("[data-day]"); if (b && !b.disabled){ st.day = +b.dataset.day; st.key = ""; st.err = ""; render(); var pn = document.querySelector("#app .panel"); if (pn) pn.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+  $("slots").onclick = function(e){ var b = e.target.closest("[data-key]"); if (b){ st.key = b.dataset.key; st.err = ""; render(); var f = $("displayName"); if (f && !f.disabled) f.focus({ preventScroll: true }); var dt = $("details"); if (dt) dt.scrollIntoView({ behavior: "smooth", block: "start" }); } };
   if (cur){
-    ["displayName","donorName","email","phone","note"].forEach(function(id){ $(id).oninput = function(e){ st[id] = e.target.value; var ok1 = st.anonymous || st.displayName.trim().length >= 2, ok2 = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim()); $("pay").disabled = !(ok1 && ok2) || st.busy; }; });
+    ["displayName","donorName","email","note"].forEach(function(id){ $(id).oninput = function(e){ st[id] = e.target.value; var ok1 = st.anonymous || st.displayName.trim().length >= 2, ok2 = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim()); $("pay").disabled = !(ok1 && ok2) || st.busy; }; });
     $("anonymous").onchange = function(e){ st.anonymous = e.target.checked; render(); };
     $("pay").onclick = pay;
   }
@@ -381,7 +390,7 @@ var ERR = { taken: "Someone has just taken this slot. Please choose another.", c
 var FIELD = { displayName: "Please enter the name to show (2 to 32 characters, no web links).", email: "Please enter a valid email address.", note: "Please remove web links from the dedication.", slot: "Please choose a slot again." };
 function pay(){
   st.busy = true; st.err = ""; render();
-  var body = { slotKey: st.key, displayName: st.displayName, anonymous: st.anonymous, donorName: st.donorName, email: st.email, phone: st.phone, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
+  var body = { slotKey: st.key, displayName: st.displayName, anonymous: st.anonymous, donorName: st.donorName, email: st.email, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
   fetch(API + "infaqBook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ return r.json().catch(function(){ return { error: "server" }; }); })
     .then(function(res){
@@ -394,13 +403,30 @@ function pay(){
     .catch(function(){ st.busy = false; st.err = "No connection. Please check your internet and try again."; render(); });
 }
 
+// ---------- tabs ----------
+function setTab(which, scroll){
+  var any = which === "any";
+  $("tabSlot").classList.toggle("on", !any); $("tabSlot").setAttribute("aria-selected", String(!any));
+  $("tabAny").classList.toggle("on", any); $("tabAny").setAttribute("aria-selected", String(any));
+  $("paneSlot").hidden = any; $("any").hidden = !any;
+  if (scroll) $("book").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("tabSlot").onclick = function(){ setTab("slot"); };
+$("tabAny").onclick = function(){ setTab("any"); };
+document.addEventListener("click", function(e){
+  var a = e.target.closest('a[href="#any"], a[href="#book"]'); if (!a) return;
+  e.preventDefault(); setTab(a.getAttribute("href") === "#any" ? "any" : "slot", true);
+  if (history.replaceState) history.replaceState(null, "", a.getAttribute("href"));
+});
+if (location.hash === "#any") setTab("any", true);
+
 // ---------- any amount ----------
 var G = { amount: "", anonymous: false, displayName: "", donorName: "", email: "", phone: "", note: "", busy: false, err: "" };
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function renderAny(){
   var box = $("anyApp"); if (!box || !board) return;
   var g = board.general || { enabled: true, min: 1, max: 50000 };
-  if (!g.enabled){ $("any").style.display = "none"; return; }
+  if (!g.enabled){ $("tabAny").style.display = "none"; setTab("slot"); return; }
   if (!board.open && !preview){ box.innerHTML = '<div class="state" style="padding:32px 24px"><h3 style="font-size:24px">Opens with bookings, insyaAllah</h3><p>You can give any amount here once Ramadan bookings open.</p></div>'; return; }
   var a0 = $("gAmount"), hadFocus = document.activeElement && document.activeElement.id;
   var amt = Number(G.amount), amtOk = amt >= g.min && amt <= g.max;
@@ -415,10 +441,7 @@ function renderAny(){
       '<label class="f">Your full name <small>For our records and your receipt.</small><input type="text" id="gdonorName" maxlength="80" autocomplete="name" value="' + esc(G.donorName) + '"></label>' +
     '</div>' +
     '<label class="chk"><input type="checkbox" id="ganonymous"' + (G.anonymous ? " checked" : "") + '> Show my name as “Hamba Allah”</label>' +
-    '<div class="grid2">' +
-      '<label class="f">Email <small>Your receipt goes here.</small><input type="email" id="gemail" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(G.email) + '"></label>' +
-      '<label class="f">Phone (optional) <small>Only if we need to contact you.</small><input type="tel" id="gphone" maxlength="20" autocomplete="tel" value="' + esc(G.phone) + '"></label>' +
-    '</div>' +
+    '<label class="f">Email <small>Your receipt goes here.</small><input type="email" id="gemail" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(G.email) + '"></label>' +
     '<label class="f">Intention or dedication (optional) <small>Shown briefly on the TV.</small><textarea id="gnote" maxlength="60" placeholder="e.g. For our late parents">' + esc(G.note) + '</textarea></label>' +
     '<div class="hp" aria-hidden="true"><label>Website <input type="text" id="gwebsite" tabindex="-1" autocomplete="off"></label></div>' +
     (G.err ? '<div class="msg" role="alert">' + esc(G.err) + '</div>' : "") +
@@ -427,14 +450,14 @@ function renderAny(){
   function check(){ var a = Number(G.amount), ok = a >= g.min && a <= g.max, n = G.anonymous || G.displayName.trim().length >= 2, e = EMAIL_RE.test(G.email.trim()); $("gPay").disabled = !(ok && n && e) || G.busy; $("gPay").textContent = G.busy ? "Starting payment…" : "Continue to payment" + (ok ? " · " + money(a) : ""); }
   $("gChips").onclick = function(e){ var b = e.target.closest("[data-v]"); if (b){ G.amount = b.dataset.v; G.err = ""; renderAny(); } };
   $("gAmount").oninput = function(e){ var v = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1").replace(/(\.\d{2}).+/, "$1"); if (v !== e.target.value) e.target.value = v; G.amount = v; [].forEach.call(document.querySelectorAll("#gChips button"), function(b){ var on = Number(b.dataset.v) === Number(v); b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); }); check(); };
-  ["displayName","donorName","email","phone","note"].forEach(function(k){ $("g" + k).oninput = function(e){ G[k] = e.target.value; check(); }; });
+  ["displayName","donorName","email","note"].forEach(function(k){ $("g" + k).oninput = function(e){ G[k] = e.target.value; check(); }; });
   $("ganonymous").onchange = function(e){ G.anonymous = e.target.checked; renderAny(); };
   $("gPay").onclick = payAny;
   if (hadFocus && $(hadFocus)) $(hadFocus).focus();
 }
 function payAny(){
   G.busy = true; G.err = ""; renderAny();
-  var body = { kind: "general", amount: G.amount, displayName: G.displayName, anonymous: G.anonymous, donorName: G.donorName, email: G.email, phone: G.phone, note: G.note, preview: preview, website: ($("gwebsite") || {}).value || "" };
+  var body = { kind: "general", amount: G.amount, displayName: G.displayName, anonymous: G.anonymous, donorName: G.donorName, email: G.email, note: G.note, preview: preview, website: ($("gwebsite") || {}).value || "" };
   fetch(API + "infaqBook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ return r.json().catch(function(){ return { error: "server" }; }); })
     .then(function(res){
