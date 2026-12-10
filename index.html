@@ -150,6 +150,12 @@ footer b{font-weight:500;color:var(--pine)}
 .tabs button.on b,.tabs button.on span{color:#fff}
 .tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .panehint{margin:0 0 24px;color:var(--body)}
+#days button{position:relative}
+#days .pick{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--gold);color:#fff;font:600 12px/22px Poppins,sans-serif;font-style:normal;text-align:center;padding:0 6px}
+.sum dd .rm{margin-left:8px;border:0;background:none;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:4px}
+.cartbar{position:sticky;bottom:12px;z-index:5;margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--pine);color:#fff;border-radius:12px;padding:12px 12px 12px 18px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.cartbar .btn{background:#fff;color:var(--pine)}
+.paidlist{margin:0;padding-left:18px;text-align:left}
 #app .panel,#details{scroll-margin-top:80px}
 .anycard{border:1px solid var(--line);border-radius:12px;padding:48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:48px;align-items:start}
 .anycard .copy{display:flex;flex-direction:column;gap:14px}
@@ -296,7 +302,8 @@ var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","De
 var params = new URLSearchParams(location.search);
 var preview = params.get("preview") || "";
 var returnRef = params.get("ref") || "";
-var board = null, st = { day: 0, key: "", anonymous: false, displayName: "", donorName: "", email: "", phone: "", note: "", busy: false, err: "" };
+var MAXCART = 10;
+var board = null, st = { day: 0, cart: [], anonymous: false, displayName: "", donorName: "", email: "", phone: "", note: "", busy: false, err: "" };
 function gdate(d){ return new Date(Date.parse(board.startDate + "T00:00:00+08:00") + (d-1)*864e5 + 8*3600e3); }
 function dateOf(d){ var t = gdate(d); return DAYN[t.getUTCDay()] + ", " + t.getUTCDate() + " " + MON[t.getUTCMonth()] + " " + t.getUTCFullYear(); }
 function hijri(d){ return d + " Ramadan 1448H"; }
@@ -326,9 +333,19 @@ function slotHTML(s, mini){
   var i = s.k.split("-")[2], cls = "sl t" + s.a, label, attrs = "";
   if (s.s === "p"){ cls += " p"; label = esc(s.n); attrs = " disabled"; }
   else if (s.s === "h"){ cls += " h2"; label = "Reserved"; attrs = " disabled"; }
-  else { label = !mini && s.k === st.key ? "Your slot" : "Open"; if (!mini && s.k === st.key) cls += " sel"; if (!mini) attrs = ' data-key="' + s.k + '" aria-pressed="' + (s.k === st.key) + '"'; }
+  else { var on = !mini && st.cart.indexOf(s.k) >= 0; label = on ? "Selected ✓" : "Open"; if (on) cls += " sel"; if (!mini) attrs = ' data-key="' + s.k + '" aria-pressed="' + on + '"'; }
   if (mini) return '<div class="' + cls + '" style="--c:' + tc(s.a) + '"><div class="h">$' + s.a + '</div><div class="b">' + label + '</div></div>';
   return '<button type="button" class="' + cls + '" style="--c:' + tc(s.a) + '"' + attrs + '><span class="h">$' + s.a + '<span>' + i + '</span></span><span class="b">' + label + '</span></button>';
+}
+function cartSlots(){
+  var out = [], lost = 0;
+  st.cart = st.cart.filter(function(k){
+    var d = +k.split("-")[0], sl = board.days[d-1] && board.days[d-1].slots.filter(function(s){ return s.k === k; })[0];
+    if (sl && sl.s === "o"){ out.push({ k: k, a: sl.a, d: d }); return true; }
+    lost++; return false;
+  });
+  if (lost && !st.err) st.err = lost > 1 ? "Some slots you chose have just been taken. Please choose others." : "A slot you chose has just been taken. Please choose another.";
+  return out.sort(function(x, y){ return x.d - y.d || x.a - y.a; });
 }
 function render(){
   if (!board) return;
@@ -340,12 +357,12 @@ function render(){
   var today = board.today >= 1 ? board.today : 0;
   if (!st.day){ st.day = Math.max(1, Math.min(30, today || 1)); var d0 = board.days[st.day-1]; if (!d0.slots.some(function(s){ return s.s === "o"; })) { for (var i = st.day; i <= 30; i++){ if (board.days[i-1].slots.some(function(s){ return s.s === "o"; })) { st.day = i; break; } } } }
   var day = board.days[st.day-1];
-  var cur = st.key ? day.slots.filter(function(s){ return s.k === st.key; })[0] : null;
-  if (cur && cur.s !== "o"){ st.key = ""; cur = null; st.err = st.err || "That slot has just been taken. Please choose another."; }
+  var cart = cartSlots();
+  var cur = cart.length ? cart : null, cartTotal = cart.reduce(function(t, c){ return t + c.a; }, 0);
   var openCount = day.slots.filter(function(s){ return s.s === "o"; }).length;
   var days = board.days.map(function(d){
     var open = d.slots.filter(function(s){ return s.s === "o"; }).length, past = today && d.day < today;
-    return '<button type="button" data-day="' + d.day + '" class="' + (d.day > 20 ? "l10 " : "") + (d.day === st.day ? "sel" : "") + '"' + (past || !open ? " disabled" : "") + ' aria-pressed="' + (d.day === st.day) + '" aria-label="' + hijri(d.day) + ', ' + dateOf(d.day) + '"><b>' + d.day + '</b><span class="hj">Ramadan</span><span class="gd">' + (function(t){ return DAYN[t.getUTCDay()] + " " + t.getUTCDate() + " " + MON[t.getUTCMonth()]; })(gdate(d.day)) + '</span><small>' + (past ? "Past" : open ? open + " open" : "Full") + '</small></button>';
+    return '<button type="button" data-day="' + d.day + '" class="' + (d.day > 20 ? "l10 " : "") + (d.day === st.day ? "sel" : "") + '"' + (past || !open ? " disabled" : "") + ' aria-pressed="' + (d.day === st.day) + '" aria-label="' + hijri(d.day) + ', ' + dateOf(d.day) + '"><b>' + d.day + '</b><span class="hj">Ramadan</span><span class="gd">' + (function(t){ return DAYN[t.getUTCDay()] + " " + t.getUTCDate() + " " + MON[t.getUTCMonth()]; })(gdate(d.day)) + '</span><small>' + (past ? "Past" : open ? open + " open" : "Full") + '</small>' + (function(n){ return n ? '<i class="pick" aria-label="' + n + ' selected">' + n + '</i>' : ""; })(st.cart.filter(function(k){ return +k.split("-")[0] === d.day; }).length) + '</button>';
   }).join("");
   var tiers = []; day.slots.forEach(function(s){ if (tiers.indexOf(s.a) < 0) tiers.push(s.a); });
   var nameOk = st.anonymous || st.displayName.trim().length >= 2;
@@ -361,7 +378,7 @@ function render(){
         '<div class="key">' + tiers.map(function(a){ return '<span><i style="--c:' + tc(a) + '"></i>$' + a + '</span>'; }).join("") + '</div>' +
         '<div class="slots" id="slots">' + day.slots.map(function(s){ return slotHTML(s, false); }).join("") + '</div>' +
         (cur ? (
-          '<div class="form" id="details"><h4>Your details</h4>' +
+          '<div class="form" id="details"><h4>Your details</h4><p class="note" style="margin:0">' + (cart.length > 1 ? cart.length + ' slots chosen. ' : '1 slot chosen. ') + 'Want more? Tap other open slots, or pick another night above.</p>' +
           '<div class="grid2">' +
             '<label class="f">Name to show on the board <small>Up to 32 characters, as it will appear on the TV and sticker.</small><input type="text" id="displayName" maxlength="32" autocomplete="nickname" placeholder="e.g. Rahman Family" value="' + esc(st.displayName) + '"' + (st.anonymous ? " disabled" : "") + '></label>' +
             '<label class="f">Your full name <small>For our records and your receipt. Not shown publicly.</small><input type="text" id="donorName" maxlength="80" autocomplete="name" value="' + esc(st.donorName) + '"></label>' +
@@ -371,15 +388,21 @@ function render(){
           '<label class="f">Intention or dedication (optional) <small>Shown briefly on the TV when your name appears.</small><textarea id="note" maxlength="60" placeholder="e.g. For our late parents">' + esc(st.note) + '</textarea></label>' +
           '<div class="hp" aria-hidden="true"><label>Website <input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>' +
           (st.err ? '<div class="msg" role="alert">' + esc(st.err) + '</div>' : "") +
-          '<div class="sum"><dl><dt>Date</dt><dd>' + hijri(st.day) + ' · ' + dateOf(st.day) + '</dd><dt>Slot</dt><dd>' + esc(cur.k.replace(/-/g, "·")) + '</dd><dt>Amount</dt><dd>' + money(cur.a) + '</dd></dl>' +
-          '<button class="btn" id="pay"' + ((!nameOk || !emailOk || st.busy) ? " disabled" : "") + '>' + (st.busy ? "Reserving your slot…" : "Continue to payment · " + money(cur.a)) + '</button></div>' +
-          '<p class="note">We hold the slot for ' + board.holdMinutes + ' minutes while you pay securely with HitPay: PayNow, or a debit or credit card.</p>' +
+          '<div class="sum"><dl>' + cart.map(function(c){ return '<dt>' + hijri(c.d) + ' · ' + dateOf(c.d) + '</dt><dd>Slot ' + esc(c.k.replace(/-/g, "·")) + ' · ' + money(c.a) + ' <button type="button" class="rm" data-rm="' + c.k + '" aria-label="Remove slot ' + esc(c.k) + '">Remove</button></dd>'; }).join("") + (cart.length > 1 ? '<dt>Total</dt><dd><b>' + money(cartTotal) + '</b> for ' + cart.length + ' slots, one payment</dd>' : "") + '</dl>' +
+          '<button class="btn" id="pay"' + ((!nameOk || !emailOk || st.busy) ? " disabled" : "") + '>' + (st.busy ? (cart.length > 1 ? "Reserving your slots…" : "Reserving your slot…") : "Continue to payment · " + money(cartTotal)) + '</button></div>' +
+          '<p class="note">We hold ' + (cart.length > 1 ? "your slots" : "the slot") + ' for ' + board.holdMinutes + ' minutes while you pay securely with HitPay: PayNow, or a debit or credit card.</p>' +
           '</div>'
-        ) : (st.err ? '<div class="msg" role="alert">' + esc(st.err) + '</div>' : "") + '<p class="note">Tap an open slot to continue.</p>') +
+        ) : (st.err ? '<div class="msg" role="alert">' + esc(st.err) + '</div>' : "") + '<p class="note">Tap an open slot to choose it. You can choose several, on this night or other nights, up to ' + MAXCART + ' in one payment.</p>') +
       '</div>' +
-    '</div>';
-  $("days").onclick = function(e){ var b = e.target.closest("[data-day]"); if (b && !b.disabled){ st.day = +b.dataset.day; st.key = ""; st.err = ""; render(); var pn = document.querySelector("#app .panel"); if (pn) pn.scrollIntoView({ behavior: "smooth", block: "start" }); } };
-  $("slots").onclick = function(e){ var b = e.target.closest("[data-key]"); if (b){ st.key = b.dataset.key; st.err = ""; render(); var f = $("displayName"); if (f && !f.disabled) f.focus({ preventScroll: true }); var dt = $("details"); if (dt) dt.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+    '</div>' +
+    (cart.length ? '<div class="cartbar" id="cartbar"><span><b>' + cart.length + (cart.length > 1 ? " slots" : " slot") + '</b> · ' + money(cartTotal) + '</span><button type="button" class="btn sm" id="toDetails">Continue</button></div>' : "");
+  $("days").onclick = function(e){ var b = e.target.closest("[data-day]"); if (b && !b.disabled){ st.day = +b.dataset.day; st.err = ""; render(); var pn = document.querySelector("#app .panel"); if (pn) pn.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+  $("slots").onclick = function(e){ var b = e.target.closest("[data-key]"); if (!b) return; var k = b.dataset.key, i = st.cart.indexOf(k); st.err = "";
+    if (i >= 0) st.cart.splice(i, 1); else if (st.cart.length >= MAXCART) st.err = "You can choose up to " + MAXCART + " slots in one payment."; else st.cart.push(k);
+    var y = b.getBoundingClientRect().top; render(); var nb = document.querySelector('#slots [data-key="' + k + '"]'); if (nb) window.scrollBy(0, nb.getBoundingClientRect().top - y); };
+  [].forEach.call(document.querySelectorAll("[data-rm]"), function(x){ x.onclick = function(){ var i = st.cart.indexOf(x.dataset.rm); if (i >= 0) st.cart.splice(i, 1); st.err = ""; render(); }; });
+  if (window.IntersectionObserver && $("cartbar") && $("pay")){ if (window._cbo) window._cbo.disconnect(); window._cbo = new IntersectionObserver(function(en){ var cb = $("cartbar"); if (cb) cb.style.visibility = en[0].isIntersecting ? "hidden" : "visible"; }); window._cbo.observe($("pay")); }
+  if ($("toDetails")) $("toDetails").onclick = function(){ var dt = $("details"); if (dt) dt.scrollIntoView({ behavior: "smooth", block: "start" }); var f = $("displayName"); if (f && !f.disabled) setTimeout(function(){ f.focus({ preventScroll: true }); }, 400); };
   if (cur){
     ["displayName","donorName","email","note"].forEach(function(id){ $(id).oninput = function(e){ st[id] = e.target.value; var ok1 = st.anonymous || st.displayName.trim().length >= 2, ok2 = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim()); $("pay").disabled = !(ok1 && ok2) || st.busy; }; });
     $("anonymous").onchange = function(e){ st.anonymous = e.target.checked; render(); };
@@ -387,17 +410,17 @@ function render(){
   }
 }
 var ERR = { taken: "Someone has just taken this slot. Please choose another.", closed: "Bookings are not open yet.", past: "That day has passed. Please choose another day.", busy: "Too many bookings from this connection or email right now. Please wait a few minutes and try again.", payment: "We couldn't start the payment. Please try again in a moment.", server: "Something went wrong on our side. Please try again in a moment.", invalid: "Please check your details and try again." };
-var FIELD = { displayName: "Please enter the name to show (2 to 32 characters, no web links).", email: "Please enter a valid email address.", note: "Please remove web links from the dedication.", slot: "Please choose a slot again." };
+var FIELD = { displayName: "Please enter the name to show (2 to 32 characters, no web links).", email: "Please enter a valid email address.", note: "Please remove web links from the dedication.", slot: "Please choose your slots again.", slots: "You can choose up to " + MAXCART + " slots in one payment." };
 function pay(){
   st.busy = true; st.err = ""; render();
-  var body = { slotKey: st.key, displayName: st.displayName, anonymous: st.anonymous, donorName: st.donorName, email: st.email, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
+  var body = { slotKeys: st.cart.slice(), displayName: st.displayName, anonymous: st.anonymous, donorName: st.donorName, email: st.email, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
   fetch(API + "infaqBook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ return r.json().catch(function(){ return { error: "server" }; }); })
     .then(function(res){
       if (res && res.url && (/^https:\/\//.test(res.url) || location.protocol === "http:")){ try { sessionStorage.setItem("infaq.lastRef", res.ref); } catch(_){} location.href = res.url; return; }
       st.busy = false;
       st.err = (res && res.field && FIELD[res.field]) || ERR[res && res.error] || ERR.server;
-      if (res && res.error === "taken") st.key = "";
+      if (res && res.error === "taken"){ if (res.slotKey){ var ti = st.cart.indexOf(res.slotKey); if (ti >= 0) st.cart.splice(ti, 1); } st.err = res.slotKey ? "Slot " + res.slotKey.replace(/-/g, "·") + " has just been taken, so we removed it. Please check your slots and continue." : ERR.taken; }
       return load().then(render);
     })
     .catch(function(){ st.busy = false; st.err = "No connection. Please check your internet and try again."; render(); });
@@ -484,13 +507,18 @@ function statusView(){
         load();
         return;
       }
+      if (s.status === "paid" && s.multi){
+        show('<div class="state"><div class="ar">جَزَاكَ ٱللَّهُ خَيْرًا</div><h3>' + esc(s.name) + '</h3><p>Your <b>' + money(s.amount) + '</b> infaq for ' + s.count + ' slots is confirmed. Your name is on the masjid\'s TV now, and our volunteers will add your stickers to the board.</p><ul class="paidlist">' + s.slots.map(function(x){ return '<li>' + hijri(x.day) + ' · slot ' + esc(String(x.slotKey).replace(/-/g,"·")) + ' · ' + money(x.amount) + '</li>'; }).join("") + '</ul><p class="note">Reference <b>' + esc(s.ref) + '</b> · one receipt is on its way to your email</p><a class="btn line" href="' + again + '">Book more slots</a></div>');
+        load();
+        return;
+      }
       if (s.status === "paid"){
         show('<div class="state"><div class="ar">جَزَاكَ ٱللَّهُ خَيْرًا</div><h3>' + esc(s.name) + '</h3><p>Your <b>' + money(s.amount) + '</b> infaq for Day ' + s.day + ' of Ramadan is confirmed. Your name is on the masjid\'s TV now, and our volunteers will add your sticker to the board.</p><p class="note">Reference <b>' + esc(s.ref) + '</b> · slot ' + esc(String(s.slotKey).replace(/-/g,"·")) + '</p><a class="btn line" href="' + again + '">Book another slot</a></div>');
         load();
         return;
       }
       if (s.status === "released" || s.status === "cancelled" || s.status === "error"){
-        show('<div class="state"><h3>Payment not completed</h3><p>Your payment didn\'t go through, so no money was taken and any slot you chose has been released.</p><a class="btn" href="' + again + '">Choose a slot again</a></div>');
+        show('<div class="state"><h3>Payment not completed</h3><p>Your payment didn\'t go through, so no money was taken and any slots you chose have been released.</p><a class="btn" href="' + again + '">Choose a slot again</a></div>');
         return;
       }
       if (s.status === "review"){
