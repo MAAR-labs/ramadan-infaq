@@ -99,7 +99,7 @@ var store = { get: function(k){ try { return localStorage.getItem(k); } catch(_)
 var key = ""; try { key = sessionStorage.getItem("infaq.admin") || ""; } catch(_){}
 var seenAt = Number(store.get("infaq.seenAt")) || (Date.now() - 3600e3);
 var S = { tab: "live", rows: [], cfg: null, board: null, f: { q: "", status: "active", day: "" }, dq: "", armed: "", msg: "", err: "", chime: store.get("infaq.chime") === "1", knownPaid: null, testRes: null,
-  man: { day: 1, slot: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: "cash", bankRef: "", note: "" }, editing: "", moving: "", mv: { day: 1, amt: 0, key: "", ok: false } };
+  man: { day: 1, slot: "", picks: [], displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: "cash", bankRef: "", note: "" }, editing: "", moving: "", mv: { day: 1, amt: 0, key: "", ok: false } };
 var STATUS = { held: "Waiting for payment", paid: "Paid", review: "Needs review", unplaced: "Paid, no slot", released: "Released", cancelled: "Cancelled", error: "Error" };
 
 function api(body){
@@ -229,7 +229,7 @@ function bookingsTab(){
     if (f.status === "active" && !/paid|held|review|unplaced/.test(b.status)) return false;
     if (f.status !== "active" && f.status !== "all" && b.status !== f.status) return false;
     if (f.day && String(b.day) !== f.day) return false;
-    if (q && [b._id, b.displayName, b.donorName, b.email, b.phone, b.bankRef, b.hitpayRequestId, b.hitpayPaymentId].join(" ").toLowerCase().indexOf(q) < 0) return false;
+    if (q && [b._id, b.groupRef, b.displayName, b.donorName, b.email, b.phone, b.bankRef, b.hitpayRequestId, b.hitpayPaymentId].join(" ").toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
   var h = '<div class="row"><input type="text" id="fq" placeholder="Search name, email, reference, HitPay ID" value="' + esc(f.q) + '" style="flex:1;min-width:220px" aria-label="Search"><select id="fs" aria-label="Status">' + [["active","Paid + pending"],["all","All"],["paid","Paid"],["held","Waiting for payment"],["review","Needs review"],["unplaced","Paid, no slot"],["released","Released"],["cancelled","Cancelled"],["error","Error"]].map(function(o){ return '<option value="' + o[0] + '"' + (f.status === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select><select id="fd" aria-label="Day"><option value="">All days</option>' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (f.day === String(i+1) ? " selected" : "") + '>Day ' + (i+1) + '</option>'; }).join("") + '</select><span class="muted">' + list.length + ' shown</span></div>';
@@ -240,7 +240,7 @@ function bookingsTab(){
     if (S.editing === b._id) name = '<input type="text" id="en" maxlength="32" value="' + esc(b.displayName) + '" style="width:160px"><label style="display:block;font-size:12px"><input type="checkbox" id="ea"' + (b.anonymous ? " checked" : "") + '> Hamba Allah</label><button class="btn sm" data-save="' + esc(b._id) + '" style="margin-top:4px">Save</button>';
     var move = "";
     if (S.moving === b._id) move = movePanel(b);
-    return '<tr><td><code>' + esc(b._id) + '</code><br><small>' + (isGen(b) ? "Any amount (no slot)" : 'Day ' + b.day + ' · ' + esc(slotTxt(b.slotKey))) + '</small></td>' +
+    return '<tr><td><code>' + esc(b._id) + '</code><br><small>' + (isGen(b) ? "Any amount (no slot)" : 'Day ' + b.day + ' · ' + esc(slotTxt(b.slotKey))) + '</small>' + (b.groupRef ? '<br><small title="Paid together in one payment">Group ' + esc(b.groupRef) + ' · ' + (b.groupSize || "") + ' slots · ' + money(b.groupTotal) + '</small>' : "") + '</td>' +
       '<td>' + name + (b.note ? '<br><small>“' + esc(b.note) + '”</small>' : "") + '</td>' +
       '<td>' + esc(b.donorName || "") + '<br><small>' + esc(b.email || "") + (b.phone ? " · " + esc(b.phone) : "") + '</small></td>' +
       '<td class="num">' + money(b.amount) + (b.amountPaid && Number(b.amountPaid) !== Number(b.amount) ? '<br><small>paid ' + money(b.amountPaid) + '</small>' : "") + '</td>' +
@@ -316,11 +316,14 @@ function download(text, name){
 var OFFICERS = ["Salamah Binte Abdoll", "Siti Munnawarah Binte Samsor", "Abdul Qayyum Bin Manab", "Abdul Muiz Bin Roslan"];
 function manualTab(){
   var m = S.man, open = m.day ? slotsOf(m.day).filter(function(s){ return s.s === "o"; }) : [];
-  if (!m.day) m.slot = "general";
-  else if (!open.some(function(s){ return s.k === m.slot; })) m.slot = open.length ? open[0].k : "";
+  if (!m.day) m.slot = m.picks.length ? "" : "general";
+  open = open.filter(function(s){ return m.picks.indexOf(s.k) < 0; });
+  if (m.day && !open.some(function(s){ return s.k === m.slot; })) m.slot = open.length ? open[0].k : "";
   return '<div class="card"><h2>Manual payment</h2><p class="muted" style="margin:0">Use this when someone pays at the office by cash, NETS or cheque, or by bank transfer. The name goes on the TV and into Sticker tasks straight away, and the donor gets the receipt email if you add their email.</p><div class="grid2">' +
     '<label class="f"><span>Day<span class="req" aria-hidden="true"> *</span></span><select id="m-day"><option value="0"' + (!m.day ? " selected" : "") + '>No day — any amount (no slot, TV only)</option>' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (m.day === i+1 ? " selected" : "") + '>' + dayLabel(i+1) + ' — ' + openOf(i+1).length + ' open</option>'; }).join("") + '</select></label>' +
     (m.day ? '<label class="f"><span>Open slot<span class="req" aria-hidden="true"> *</span></span><select id="m-slot">' + (open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === m.slot ? " selected" : "") + '>' + slotTxt(s.k) + ' · ' + money(s.a) + '</option>'; }).join("") || '<option value="">No open slots</option>') + '</select></label>' : "") +
+    (m.day ? '<div class="f" style="justify-content:flex-end"><span>&nbsp;</span><button type="button" class="btn line" id="m-pick"' + (m.slot && m.picks.indexOf(m.slot) < 0 ? "" : " disabled") + '>+ Add this slot</button></div>' : "") +
+    (m.picks.length ? '<div class="f" style="grid-column:1/-1;display:flex;flex-direction:column;gap:4px"><span>Slots in this payment (' + m.picks.length + ' · ' + money(m.picks.reduce(function(t, k){ return t + Number(k.split("-")[1]); }, 0)) + ')</span><small>One payment, one receipt. Pick another day above to add slots on other nights.</small><div class="row" style="flex-wrap:wrap;gap:6px">' + m.picks.map(function(k){ return '<span class="tag p-paid" style="display:inline-flex;gap:6px;align-items:center">' + esc(dayLabel(+k.split("-")[0])) + ' · ' + esc(slotTxt(k)) + ' · ' + money(Number(k.split("-")[1])) + ' <button type="button" data-unpick="' + esc(k) + '" aria-label="Remove ' + esc(k) + '" style="border:0;background:none;cursor:pointer;font:inherit;padding:0 2px">✕</button></span>'; }).join("") + '</div></div>' : "") +
     (m.slot === "general" ? '<label class="f"><span>Amount (SGD)<span class="req" aria-hidden="true"> *</span></span><input type="text" id="m-amount" inputmode="decimal" value="' + esc(m.amount || "") + '"></label>' : "") +
     '<label class="f"><span>Receiving officer<span class="req" aria-hidden="true"> *</span></span><select id="m-officer"><option value="">Choose…</option>' + OFFICERS.map(function(o){ return '<option' + (m.officer === o ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></label>' +
     '<label class="f"><span>Paid by<span class="req" aria-hidden="true"> *</span></span><select id="m-source"><option value="cash"' + (m.source === "cash" ? " selected" : "") + '>Cash</option><option value="bank"' + (m.source === "bank" ? " selected" : "") + '>Bank transfer / PayNow to UEN</option><option value="nets"' + (m.source === "nets" ? " selected" : "") + '>NETS</option><option value="cheque"' + (m.source === "cheque" ? " selected" : "") + '>Cheque</option></select></label>' +
@@ -331,8 +334,8 @@ function manualTab(){
     '<label class="f">Donor\'s email <small>Optional. Gets the receipt by email.</small><input type="email" id="m-email" maxlength="120" value="' + esc(m.email) + '"></label>' +
     '<label class="f">Phone<input type="text" id="m-phone" maxlength="20" value="' + esc(m.phone) + '"></label>' +
     '<label class="f">Description <small>Optional. Printed on the receipt.</small><input type="text" id="m-note" maxlength="60" value="' + esc(m.note) + '"></label>' +
-    '</div><p class="muted" style="margin:0;font-size:12px"><span class="req">*</span> Required</p><button class="btn" id="m-add" style="align-self:flex-start"' + (m.slot ? "" : " disabled") + '>Submit</button></div>' +
-    (S.lastManual ? '<div class="msg i row" style="justify-content:space-between">Saved <b>' + esc(S.lastManual.ref) + '</b> · ' + esc(nameOfRef(S.lastManual.ref)) + ' · ' + money(S.lastManual.amount) + '<button class="btn sm" data-receipt="' + esc(S.lastManual.ref) + '">Download receipt</button></div>' : "");
+    '</div><p class="muted" style="margin:0;font-size:12px"><span class="req">*</span> Required</p><button class="btn" id="m-add" style="align-self:flex-start"' + (m.slot || m.picks.length ? "" : " disabled") + '>Submit' + (function(){ var n = m.picks.length + (m.slot && m.slot !== "general" && m.picks.indexOf(m.slot) < 0 ? 1 : 0); return n > 1 ? " (" + n + " slots)" : ""; })() + '</button></div>' +
+    (S.lastManual ? '<div class="msg i row" style="justify-content:space-between">Saved <b>' + esc(S.lastManual.group || S.lastManual.ref) + '</b>' + (S.lastManual.count > 1 ? ' (' + S.lastManual.count + ' slots)' : '') + ' · ' + esc(nameOfRef(S.lastManual.ref)) + ' · ' + money(S.lastManual.amount) + '<button class="btn sm" data-receipt="' + esc(S.lastManual.ref) + '">Download receipt</button></div>' : "");
 }
 
 // ---------- Sign-off spreadsheet (current mode, columns A–O) ----------
@@ -406,7 +409,10 @@ function words(n){
 }
 var METHOD = { cash: "Cash", bank: "Bank transfer / PayNow to UEN", nets: "NETS", cheque: "Cheque", card: "Debit/credit card (HitPay)", paynow_online: "PayNow (HitPay)" };
 function methodName(b){ var m = String(b.method || b.source || "").toLowerCase(); return METHOD[m] || (/paynow/.test(m) ? "PayNow (HitPay)" : /card/.test(m) ? "Debit/credit card (HitPay)" : m || "Online (HitPay)"); }
+function groupOf(b){ return b && b.groupRef ? S.rows.filter(function(x){ return x.groupRef === b.groupRef && x.status !== "cancelled" && x.status !== "released" && x.status !== "error"; }).sort(function(x, y){ return (x.day - y.day) || String(x.slotKey).localeCompare(String(y.slotKey), undefined, { numeric: true }); }) : [b]; }
 function receiptPage(b){
+  var grp = groupOf(b);
+  if (grp.length > 1) return receiptPageGroup(grp);
   var amt = Number(b.amountPaid || b.amount), paid = b.paidAt ? new Date(b.paidAt) : new Date();
   var when = paid.toLocaleString("en-SG", b.paidDateOnly ? { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric" } : { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
   var purpose = isGen(b) ? "Ramadan Infaq 1448H · General infaq (any amount)" : "Ramadan Infaq 1448H · " + dayLabel(b.day) + " " + (S.board && S.board.startDate ? S.board.startDate.slice(0, 4) : "") + " · Slot " + slotTxt(b.slotKey);
@@ -422,10 +428,26 @@ function receiptPage(b){
     '<table>' + rows.map(function(r){ return '<tr' + (r[0] === "Amount" ? ' class="amt"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join("") + '</table>' +
     '<p class="foot">Thank you for your infaq to Masjid Al-Abdul Razak. May Allah accept it and bless you and your family.' + (S.cfg && S.cfg.mode !== "live" ? "<br>TEST BOOKING, NOT A REAL DONATION" : "") + '</p><p class="cg">This is a computer-generated document. No signature is required.</p></div>';
 }
+function receiptPageGroup(g){
+  var b = g[0], amt = g.reduce(function(t, x){ return t + Number(x.amountPaid || x.amount); }, 0);
+  var paid = new Date(Math.max.apply(null, g.map(function(x){ return x.paidAt ? new Date(x.paidAt).getTime() : 0; })) || Date.now());
+  var when = paid.toLocaleString("en-SG", b.paidDateOnly ? { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric" } : { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+  var rows = [["Receipt no.", b.groupRef], ["Receipt date", when], ["Received from", b.donorName || nameOf(b)], ["Name on board / TV", nameOf(b)], ["Amount", money(amt) + " (SGD)"], ["Payment mode", methodName(b)]];
+  if (b.bankRef) rows.push([b.method === "cheque" ? "Cheque no. / bank" : "Payment reference", b.bankRef]);
+  if (b.hitpayPaymentId) rows.push(["HitPay payment ID", b.hitpayPaymentId]);
+  g.forEach(function(x, i){ rows.push([i ? "" : "For (" + g.length + " slots)", "Ramadan Infaq 1448H · " + dayLabel(x.day) + " · Slot " + slotTxt(x.slotKey) + " · " + money(x.amountPaid || x.amount) + " (" + x._id + ")"]); });
+  if (b.note) rows.push(["Description", b.note]);
+  rows.push(["Received by", b.officer || (b.source === "online" ? "System" : "—")]);
+  var logo = RECEIPT_LOGO, q = (S.board && S.board.queries) || "9116 9461";
+  return '<div class="page"><div class="top"><img src="' + logo + '" alt=""><div><h1>Masjid Al-Abdul Razak</h1><p>30 Jalan Ismail, Singapore 419285 · Tel ' + esc(q) + ' · alabdulrazak.com</p></div></div>' +
+    '<div class="title"><h2>OFFICIAL RECEIPT</h2><span>جَزَاكَ ٱللَّهُ خَيْرًا</span></div>' +
+    '<table>' + rows.map(function(r){ return '<tr' + (r[0] === "Amount" ? ' class="amt"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join("") + '</table>' +
+    '<p class="foot">Thank you for your infaq to Masjid Al-Abdul Razak. May Allah accept it and bless you and your family.' + (S.cfg && S.cfg.mode !== "live" ? "<br>TEST BOOKING, NOT A REAL DONATION" : "") + '</p><p class="cg">This is a computer-generated document. No signature is required.</p></div>';
+}
 function openReceipt(refs){
   refs = [].concat(refs);
-  var list = refs.map(function(ref){ return S.rows.filter(function(x){ return x._id === ref; })[0]; }).filter(Boolean); if (!list.length) return;
-  var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + (list.length === 1 ? "Receipt " + esc(list[0]._id) : list.length + " receipts") + '</title><meta name="viewport" content="width=device-width, initial-scale=1">' +
+  var seenG = {}, list = refs.map(function(ref){ return S.rows.filter(function(x){ return x._id === ref; })[0]; }).filter(function(b){ if (!b) return false; if (b.groupRef){ if (seenG[b.groupRef]) return false; seenG[b.groupRef] = 1; } return true; }); if (!list.length) return;
+  var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + (list.length === 1 ? "Receipt " + esc(list[0].groupRef || list[0]._id) : list.length + " receipts") + '</title><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Amiri:wght@700&display=swap">' +
     '<style>*{box-sizing:border-box}body{margin:0;background:#EDE3CC;font:11px/1.45 Poppins,Arial,sans-serif;color:#1C2420}.page{width:148mm;min-height:210mm;max-width:100%;margin:24px auto;background:#fff;padding:10mm;border-radius:4px}' +
     '.top{display:flex;gap:10px;align-items:center;border-bottom:1.5px solid #C9A24B;padding-bottom:8px}.top img{width:44px;height:44px;border-radius:4px}.top h1{margin:0;font-size:15px;font-weight:600;color:#123B1B}.top p{margin:0;font-size:9px;color:#5B6159}' +
@@ -595,22 +617,31 @@ function wire(){
   }
   if (S.tab === "manual"){
     var m = S.man;
-    $("m-day").onchange = function(e){ m.day = +e.target.value; m.slot = m.day ? "" : "general"; render(); };
+    $("m-day").onchange = function(e){ m.day = +e.target.value; m.slot = m.day ? "" : (m.picks.length ? "" : "general"); render(); };
     $("m-officer").onchange = function(e){ m.officer = e.target.value; };
     if ($("m-slot")) $("m-slot").onchange = function(e){ m.slot = e.target.value; render(); };
+    if ($("m-pick")) $("m-pick").onclick = function(){ if (m.slot && m.slot !== "general" && m.picks.indexOf(m.slot) < 0) m.picks.push(m.slot); m.slot = ""; render(); };
+    on("[data-unpick]", "onclick", function(e){ var k = e.currentTarget.dataset.unpick, i = m.picks.indexOf(k); if (i >= 0) m.picks.splice(i, 1); render(); });
     if ($("m-amount")) $("m-amount").oninput = function(e){ m.amount = e.target.value.replace(/[^\d.]/g, ""); };
     ["source","bankRef","displayName","donorName","email","phone","note"].forEach(function(k){ var el = $("m-" + k); el[el.tagName === "SELECT" ? "onchange" : "oninput"] = function(e){ m[k] = e.target.value; if (k === "source") render(); }; });
     $("m-anonymous").onchange = function(e){ m.anonymous = e.target.checked; render(); };
     $("m-add").onclick = function(){
+      var keys = m.picks.slice(); if (m.slot && m.slot !== "general" && keys.indexOf(m.slot) < 0) keys.push(m.slot);
+      var gen = !keys.length && m.slot === "general";
       var miss = [];
-      if (!m.slot) miss.push("open slot");
+      if (!keys.length && !gen) miss.push("open slot");
       if (!m.officer) miss.push("receiving officer");
-      if (m.slot === "general" && !(Number(m.amount) > 0)) miss.push("amount");
+      if (gen && !(Number(m.amount) > 0)) miss.push("amount");
       if (!m.anonymous && m.displayName.trim().length < 2) miss.push("name on board");
       if (m.donorName.trim().length < 2) miss.push("donor full name");
       if (m.source !== "cash" && !m.bankRef.trim()) miss.push("reference");
       if (miss.length){ S.err = "Please fill in: " + miss.join(", ") + "."; render(); return; }
-      $("m-add").disabled = true; act({ action: "manual", slotKey: m.slot, amount: m.amount, officer: m.officer, displayName: m.displayName, anonymous: m.anonymous, donorName: m.donorName, email: m.email, phone: m.phone, source: m.source, bankRef: m.bankRef, note: m.note }, "Saved. It's on the TV now.").then(function(r){ if (r && !r.error){ S.lastManual = { ref: r.row._id, amount: r.row.amountPaid || r.row.amount }; S.man = { day: m.day, slot: "", officer: m.officer, displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: m.source, bankRef: "", note: "" }; render(); } }); };
+      var req = { action: "manual", officer: m.officer, displayName: m.displayName, anonymous: m.anonymous, donorName: m.donorName, email: m.email, phone: m.phone, source: m.source, bankRef: m.bankRef, note: m.note };
+      if (gen) { req.slotKey = "general"; req.amount = m.amount; } else if (keys.length === 1) req.slotKey = keys[0]; else req.slotKeys = keys;
+      $("m-add").disabled = true; act(req, keys.length > 1 ? "Saved " + keys.length + " slots in one payment. They're on the TV now." : "Saved. It's on the TV now.").then(function(r){
+        if (r && r.error === "taken" && r.slotKey){ var i = m.picks.indexOf(r.slotKey); if (i >= 0) m.picks.splice(i, 1); if (m.slot === r.slotKey) m.slot = ""; S.err = "Slot " + slotTxt(r.slotKey) + " was just taken, so nothing was saved. It has been removed from the list; check and submit again."; render(); return; }
+        if (r && !r.error){ S.lastManual = { ref: r.row._id, amount: r.amount || r.row.amountPaid || r.row.amount, group: r.groupRef || "", count: (r.rows || [r.row]).length }; S.man = { day: m.day, slot: "", picks: [], officer: m.officer, displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: m.source, bankRef: "", note: "" }; render(); } });
+    };
   }
   if (S.tab === "import"){
     $("imp-fmt").onclick = function(){ download("\ufeff" + OCBC_HEAD.join(",") + "\r\n", "FormatOcbc.csv"); };
