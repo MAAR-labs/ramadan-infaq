@@ -384,7 +384,10 @@ function render(){
             '<label class="f">Your full name <small>For our records and your receipt. Not shown publicly.</small><input type="text" id="donorName" maxlength="80" autocomplete="name" value="' + esc(st.donorName) + '"></label>' +
           '</div>' +
           '<label class="chk"><input type="checkbox" id="anonymous"' + (st.anonymous ? " checked" : "") + '> Show my name as “Hamba Allah”</label>' +
-          '<label class="f">Email <small>HitPay sends your receipt here.</small><input type="email" id="email" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(st.email) + '"></label>' +
+          '<div class="grid2">' +
+            '<label class="f">Email <small>HitPay sends your receipt here.</small><input type="email" id="email" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(st.email) + '"></label>' +
+            '<label class="f">Phone number (optional) <small>We\'ll only use this to contact you if there\'s a problem with your booking or payment.</small><input type="tel" id="phone" maxlength="20" autocomplete="tel" inputmode="tel" value="' + esc(st.phone) + '"></label>' +
+          '</div>' +
           '<label class="f">Intention or dedication (optional) <small>Shown briefly on the TV when your name appears.</small><textarea id="note" maxlength="60" placeholder="e.g. For our late parents">' + esc(st.note) + '</textarea></label>' +
           '<div class="hp" aria-hidden="true"><label>Website <input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>' +
           (st.err ? '<div class="msg" role="alert">' + esc(st.err) + '</div>' : "") +
@@ -404,7 +407,7 @@ function render(){
   if (window.IntersectionObserver && $("cartbar") && $("pay")){ if (window._cbo) window._cbo.disconnect(); window._cbo = new IntersectionObserver(function(en){ var cb = $("cartbar"); if (cb) cb.style.visibility = en[0].isIntersecting ? "hidden" : "visible"; }); window._cbo.observe($("pay")); }
   if ($("toDetails")) $("toDetails").onclick = function(){ var dt = $("details"); if (dt) dt.scrollIntoView({ behavior: "smooth", block: "start" }); var f = $("displayName"); if (f && !f.disabled) setTimeout(function(){ f.focus({ preventScroll: true }); }, 400); };
   if (cur){
-    ["displayName","donorName","email","note"].forEach(function(id){ $(id).oninput = function(e){ st[id] = e.target.value; var ok1 = st.anonymous || st.displayName.trim().length >= 2, ok2 = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim()); $("pay").disabled = !(ok1 && ok2) || st.busy; }; });
+    ["displayName","donorName","email","phone","note"].forEach(function(id){ $(id).oninput = function(e){ st[id] = e.target.value; var ok1 = st.anonymous || st.displayName.trim().length >= 2, ok2 = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim()); $("pay").disabled = !(ok1 && ok2) || st.busy; }; });
     $("anonymous").onchange = function(e){ st.anonymous = e.target.checked; render(); };
     $("pay").onclick = pay;
   }
@@ -413,7 +416,7 @@ var ERR = { taken: "Someone has just taken this slot. Please choose another.", c
 var FIELD = { displayName: "Please enter the name to show (2 to 32 characters, no web links).", email: "Please enter a valid email address.", note: "Please remove web links from the dedication.", slot: "Please choose your slots again.", slots: "You can choose up to " + MAXCART + " slots in one payment." };
 function pay(){
   st.busy = true; st.err = ""; render();
-  var body = { slotKeys: st.cart.slice(), displayName: st.displayName, anonymous: st.anonymous, donorName: st.donorName, email: st.email, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
+  var body = { slotKeys: st.cart.slice(), displayName: st.displayName, anonymous: st.anonymous, donorName: st.donorName, email: st.email, phone: st.phone, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
   fetch(API + "infaqBook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ return r.json().catch(function(){ return { error: "server" }; }); })
     .then(function(res){
@@ -464,7 +467,10 @@ function renderAny(){
       '<label class="f">Your full name <small>For our records and your receipt.</small><input type="text" id="gdonorName" maxlength="80" autocomplete="name" value="' + esc(G.donorName) + '"></label>' +
     '</div>' +
     '<label class="chk"><input type="checkbox" id="ganonymous"' + (G.anonymous ? " checked" : "") + '> Show my name as “Hamba Allah”</label>' +
-    '<label class="f">Email <small>Your receipt goes here.</small><input type="email" id="gemail" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(G.email) + '"></label>' +
+    '<div class="grid2">' +
+      '<label class="f">Email <small>Your receipt goes here.</small><input type="email" id="gemail" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(G.email) + '"></label>' +
+      '<label class="f">Phone number (optional) <small>We\'ll only use this to contact you if there\'s a problem with your booking or payment.</small><input type="tel" id="gphone" maxlength="20" autocomplete="tel" inputmode="tel" value="' + esc(G.phone) + '"></label>' +
+    '</div>' +
     '<label class="f">Intention or dedication (optional) <small>Shown briefly on the TV.</small><textarea id="gnote" maxlength="60" placeholder="e.g. For our late parents">' + esc(G.note) + '</textarea></label>' +
     '<div class="hp" aria-hidden="true"><label>Website <input type="text" id="gwebsite" tabindex="-1" autocomplete="off"></label></div>' +
     (G.err ? '<div class="msg" role="alert">' + esc(G.err) + '</div>' : "") +
@@ -473,14 +479,14 @@ function renderAny(){
   function check(){ var a = Number(G.amount), ok = a >= g.min && a <= g.max, n = G.anonymous || G.displayName.trim().length >= 2, e = EMAIL_RE.test(G.email.trim()); $("gPay").disabled = !(ok && n && e) || G.busy; $("gPay").textContent = G.busy ? "Starting payment…" : "Continue to payment" + (ok ? " · " + money(a) : ""); }
   $("gChips").onclick = function(e){ var b = e.target.closest("[data-v]"); if (b){ G.amount = b.dataset.v; G.err = ""; renderAny(); } };
   $("gAmount").oninput = function(e){ var v = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1").replace(/(\.\d{2}).+/, "$1"); if (v !== e.target.value) e.target.value = v; G.amount = v; [].forEach.call(document.querySelectorAll("#gChips button"), function(b){ var on = Number(b.dataset.v) === Number(v); b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); }); check(); };
-  ["displayName","donorName","email","note"].forEach(function(k){ $("g" + k).oninput = function(e){ G[k] = e.target.value; check(); }; });
+  ["displayName","donorName","email","phone","note"].forEach(function(k){ $("g" + k).oninput = function(e){ G[k] = e.target.value; check(); }; });
   $("ganonymous").onchange = function(e){ G.anonymous = e.target.checked; renderAny(); };
   $("gPay").onclick = payAny;
   if (hadFocus && $(hadFocus)) $(hadFocus).focus();
 }
 function payAny(){
   G.busy = true; G.err = ""; renderAny();
-  var body = { kind: "general", amount: G.amount, displayName: G.displayName, anonymous: G.anonymous, donorName: G.donorName, email: G.email, note: G.note, preview: preview, website: ($("gwebsite") || {}).value || "" };
+  var body = { kind: "general", amount: G.amount, displayName: G.displayName, anonymous: G.anonymous, donorName: G.donorName, email: G.email, phone: G.phone, note: G.note, preview: preview, website: ($("gwebsite") || {}).value || "" };
   fetch(API + "infaqBook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ return r.json().catch(function(){ return { error: "server" }; }); })
     .then(function(res){
