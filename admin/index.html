@@ -438,7 +438,7 @@ function receiptPageGroup(g){
   var rows = [["Receipt no.", b.groupRef], ["Receipt date", when], ["Received from", b.donorName || nameOf(b)], ["Name on board / TV", nameOf(b)], ["Amount", money(amt) + " (SGD)"], ["Payment mode", methodName(b)]];
   if (b.bankRef) rows.push([b.method === "cheque" ? "Cheque no. / bank" : "Payment reference", b.bankRef]);
   if (b.hitpayPaymentId) rows.push(["HitPay payment ID", b.hitpayPaymentId]);
-  g.forEach(function(x, i){ rows.push([i ? "" : "For (" + g.length + " slots)", "Ramadan Infaq 1448H · " + dayLabel(x.day) + " · Slot " + slotTxt(x.slotKey) + " · " + money(x.amountPaid || x.amount) + " (" + x._id + ")"]); });
+  g.forEach(function(x, i){ rows.push([i ? "" : "For (" + g.length + " slots)", "Ramadan Infaq 1448H · " + dayLabel(x.day) + " · Slot " + slotTxt(x.slotKey) + " · " + money(x.amountPaid || x.amount)]); });
   if (b.note) rows.push(["Description", b.note]);
   rows.push(["Received by", b.officer || (b.source === "online" ? "System" : "—")]);
   var logo = RECEIPT_LOGO, q = (S.board && S.board.queries) || "9116 9461";
@@ -469,7 +469,7 @@ function openReceipt(refs){
 // ---------- Bank import (OCBC statement CSV) ----------
 var OCBC_HEAD = ["Account No.","Account Currency","Opening Balance","Closing Book Balance","Closing Available Balance","Total Credit Amount","Total Credit Count","Statement Value Date","Total Debit Count","Total Debit Amount","Hold Amount","Statement Date","Post Date","Debit Amount","Credit Amount","Transaction Type Code","Ref For Account Owner","Statement Details Info","Our Ref","Supplementary Details"];
 var IMP_COLS = [["Statement Date","Statement date"],["Post Date","Post date"],["Debit Amount","Debit"],["Credit Amount","Credit"],["Transaction Type Code","Type"],["Ref For Account Owner","Ref for account owner"],["Statement Details Info","Statement details"],["Our Ref","Our ref"],["Supplementary Details","Supplementary details"]];
-var IMP = { file: "", rows: [], q: {}, all: "", filter: "new", sel: {}, officer: "", tv: "anon", busy: false, done: null, err: "" };
+var IMP = { file: "", rows: [], q: {}, all: "", filter: "new", sel: {}, officer: "", tv: "anon", busy: false, done: null, err: "", slots: {}, pick: null };
 function num(v){ var n = Number(String(v || "").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : 0; }
 function ymd(v){ var m = String(v || "").match(/(\d{4})-?(\d{2})-?(\d{2})/); if (!m) return { raw: v || "", iso: "" }; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return { raw: v, iso: m[1] + "-" + m[2] + "-" + m[3], nice: d.getUTCDate() + " " + MONS[d.getUTCMonth()] + " " + m[1] }; }
 function importCsv(text, name){
@@ -486,12 +486,12 @@ function importCsv(text, name){
     seen[base] = (seen[base] || 0) + 1; o.key = base + "|" + seen[base];
     return o;
   });
-  IMP.file = name; IMP.sel = {}; IMP.done = null; IMP.err = "";
+  IMP.file = name; IMP.sel = {}; IMP.done = null; IMP.err = ""; IMP.slots = {}; IMP.pick = null;
 }
 function impStatus(o){
   if (!(o.credit > 0)) return { s: "debit", label: "Debit · skipped" };
   var b = S.rows.filter(function(x){ return x.importKey === o.key && x.status !== "cancelled"; })[0];
-  return b ? { s: "done", label: "Receipted", ref: b._id } : { s: "new", label: "New" };
+  return b ? { s: "done", label: "Receipted", ref: b._id, shown: b.groupRef || b._id } : { s: "new", label: "New" };
 }
 function impVisible(){
   var q = IMP.q, all = IMP.all.trim().toLowerCase();
@@ -503,13 +503,28 @@ function impVisible(){
     return true;
   });
 }
+function impSlotSum(k){ return (IMP.slots[k] || []).reduce(function(t, x){ return t + Number(x.split("-")[1]); }, 0); }
+function impTaken(){ var t = {}; Object.keys(IMP.slots).forEach(function(k){ (IMP.slots[k] || []).forEach(function(x){ t[x] = 1; }); }); return t; }
+function impSlotCell(o){
+  var k = o.key, list = IMP.slots[k] || [], sum = impSlotSum(k), ok = Math.abs(sum - o.credit) < 0.005;
+  var chips = list.map(function(x){ return '<span class="tag p-paid" style="display:inline-flex;gap:4px;align-items:center;margin:2px 4px 2px 0">' + esc(dayLabel(+x.split("-")[0])) + ' · ' + esc(slotTxt(x)) + ' <button type="button" data-impun="' + esc(k) + '|' + esc(x) + '" aria-label="Remove ' + esc(x) + '" style="border:0;background:none;cursor:pointer;font:inherit;padding:0 2px">✕</button></span>'; }).join("");
+  var h = list.length ? '<div>' + chips + '</div><small style="color:' + (ok ? "var(--forest)" : "#B42318") + '">Slots ' + money(sum) + ' of ' + money(o.credit) + (ok ? " ✓" : sum > o.credit ? " · too much" : " · " + money(o.credit - sum) + " left") + '</small>' : '<small class="muted">Any amount (no slot)</small>';
+  if (IMP.pick && IMP.pick.key === k){
+    var taken = impTaken(), d = IMP.pick.day, open = d ? openOf(d).filter(function(s){ return !taken[s.k]; }) : [];
+    if (!open.some(function(s){ return s.k === IMP.pick.slot; })) IMP.pick.slot = open.length ? open[0].k : "";
+    h += '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><select data-impday aria-label="Day"><option value="0">Day…</option>' + S.board.days.map(function(x){ return '<option value="' + x.day + '"' + (x.day === d ? " selected" : "") + '>' + esc(dayLabel(x.day)) + '</option>'; }).join("") + '</select>' +
+      (d ? '<select data-impslot aria-label="Open slot">' + (open.length ? open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === IMP.pick.slot ? " selected" : "") + '>' + esc(slotTxt(s.k)) + ' · ' + money(s.a) + '</option>'; }).join("") : '<option value="">No open slots</option>') + '</select>' : "") +
+      '<button type="button" class="btn line sm" data-impadd' + (IMP.pick.slot ? "" : " disabled") + '>+ Add</button><button type="button" class="btn sm" data-impdone>Done</button></div>';
+  } else h += '<div><button type="button" class="btn line sm" style="margin-top:4px;white-space:nowrap" data-imppick="' + esc(k) + '">' + (list.length ? "Change slots" : "Choose slot(s)") + '</button></div>';
+  return h;
+}
 function importTab(){
   var vis = impVisible(), selectable = vis.filter(function(o){ return impStatus(o).s === "new"; }), nSel = Object.keys(IMP.sel).filter(function(k){ return IMP.sel[k]; }).length;
   var allOn = selectable.length && selectable.every(function(o){ return IMP.sel[o.key]; });
   var counts = { new: 0, done: 0, debit: 0 }; IMP.rows.forEach(function(o){ counts[impStatus(o).s]++; });
   var selTotal = IMP.rows.filter(function(o){ return IMP.sel[o.key]; }).reduce(function(t, o){ return t + o.credit; }, 0);
   var h = '<div class="card"><div class="row" style="justify-content:space-between"><h2>Bank import (OCBC CSV)</h2><div class="row"><button class="btn line sm" id="imp-fmt">Download format</button><button class="btn sm" id="imp-pick">Import CSV</button><input type="file" id="imp-file" accept=".csv,text/csv" hidden></div></div>' +
-    '<p class="muted" style="margin:0">Import an OCBC statement, filter to the infaq transfers, tick them and press <b>Process to receipt</b>. Each ticked credit becomes an any-amount gift (no slot) paid by bank transfer on its post date, with its own official receipt. It also counts towards the total and shows on the TV. Lines already receipted are marked and can\'t be processed twice.</p>' +
+    '<p class="muted" style="margin:0">Import an OCBC statement, filter to the infaq transfers, tick them and press <b>Process to receipt</b>. Each ticked credit becomes an any-amount gift (no slot) paid by bank transfer on its post date, with its own official receipt. To put a transfer on the board instead, press <b>Choose slot(s)</b> on its line and add slots that add up to the transfer amount; it then gets one receipt for all its slots. It also counts towards the total and shows on the TV. Lines already receipted are marked and can\'t be processed twice.</p>' +
     (IMP.err ? '<div class="msg e">' + esc(IMP.err) + '</div>' : "") +
     (IMP.done ? '<div class="msg i row" style="justify-content:space-between"><span>' + esc(IMP.done.text) + '</span>' + (IMP.done.refs.length ? '<button class="btn sm" id="imp-rcpt">Download ' + IMP.done.refs.length + ' receipt' + (IMP.done.refs.length > 1 ? "s" : "") + '</button>' : "") + '</div>' : "");
   if (!IMP.rows.length) return h + '<p class="muted" style="margin:0">No file imported yet.</p></div>';
@@ -521,19 +536,23 @@ function importTab(){
       '<label class="f">Name on TV<select id="imp-tv"><option value="anon"' + (IMP.tv === "anon" ? " selected" : "") + '>Hamba Allah</option><option value="name"' + (IMP.tv === "name" ? " selected" : "") + '>Account owner name</option></select></label>' +
       '<span style="flex:1"></span><span class="muted">' + nSel + ' ticked · ' + money(selTotal) + '</span>' +
       '<button class="btn" id="imp-go"' + (nSel && !IMP.busy ? "" : " disabled") + '>' + (IMP.busy ? "Processing…" : "Process to receipt") + '</button></div>' +
-    '<div class="tbl"><table style="min-width:1400px"><thead><tr><th><input type="checkbox" id="imp-allbox" aria-label="Tick all shown"' + (allOn ? " checked" : "") + (selectable.length ? "" : " disabled") + '></th><th>Status</th><th>No</th>' + IMP_COLS.map(function(c){ return '<th>' + c[1] + '</th>'; }).join("") + '</tr>' +
-    '<tr><th></th><th></th><th></th>' + IMP_COLS.map(function(c){ return '<th style="padding:6px"><input type="text" data-q="' + esc(c[0]) + '" value="' + esc(IMP.q[c[0]] || "") + '" placeholder="Search…" style="width:100%;min-height:32px;padding:4px 8px;font-size:12px"></th>'; }).join("") + '</tr></thead><tbody>' +
+    '<div class="tbl"><table style="min-width:1400px"><thead><tr><th><input type="checkbox" id="imp-allbox" aria-label="Tick all shown"' + (allOn ? " checked" : "") + (selectable.length ? "" : " disabled") + '></th><th>Status</th><th style="min-width:220px">Slots</th><th>No</th>' + IMP_COLS.map(function(c){ return '<th>' + c[1] + '</th>'; }).join("") + '</tr>' +
+    '<tr><th></th><th></th><th></th><th></th>' + IMP_COLS.map(function(c){ return '<th style="padding:6px"><input type="text" data-q="' + esc(c[0]) + '" value="' + esc(IMP.q[c[0]] || "") + '" placeholder="Search…" style="width:100%;min-height:32px;padding:4px 8px;font-size:12px"></th>'; }).join("") + '</tr></thead><tbody>' +
     vis.map(function(o){ var st = impStatus(o), sd = ymd(o["Statement Date"]), pd = ymd(o["Post Date"]);
       return '<tr><td>' + (st.s === "new" ? '<input type="checkbox" data-sel="' + esc(o.key) + '"' + (IMP.sel[o.key] ? " checked" : "") + '>' : "") + '</td>' +
-        '<td>' + (st.s === "done" ? '<span class="tag p-paid">Receipted</span><br><button class="btn line sm" style="margin-top:4px;white-space:nowrap" data-receipt="' + esc(st.ref) + '">' + esc(st.ref) + '</button>' : st.s === "new" ? '<span class="tag p-held">New</span>' : '<span class="tag p-closed">Debit</span>') + '</td>' +
+        '<td>' + (st.s === "done" ? '<span class="tag p-paid">Receipted</span><br><button class="btn line sm" style="margin-top:4px;white-space:nowrap" data-receipt="' + esc(st.ref) + '">' + esc(st.shown) + '</button>' : st.s === "new" ? '<span class="tag p-held">New</span>' : '<span class="tag p-closed">Debit</span>') + '</td>' +
+        '<td>' + (st.s === "new" ? impSlotCell(o) : "") + '</td>' +
         '<td>' + o.no + '</td><td>' + esc(sd.nice || sd.raw) + '</td><td>' + esc(pd.nice || pd.raw) + '</td><td class="num">' + (o.debit ? money(o.debit) : "0.00") + '</td><td class="num"><b style="font-weight:600">' + money(o.credit) + '</b></td>' +
         '<td>' + esc(o["Transaction Type Code"]) + '</td><td>' + esc(o["Ref For Account Owner"]) + '</td><td style="min-width:280px">' + esc(o["Statement Details Info"]) + '</td><td>' + esc(o["Our Ref"]) + '</td><td>' + esc(o["Supplementary Details"]) + '</td></tr>'; }).join("") +
-    (vis.length ? "" : '<tr><td colspan="12" class="muted">Nothing matches.</td></tr>') + '</tbody></table></div></div>';
+    (vis.length ? "" : '<tr><td colspan="13" class="muted">Nothing matches.</td></tr>') + '</tbody></table></div></div>';
   return h;
 }
 function processImport(){
   var todo = IMP.rows.filter(function(o){ return IMP.sel[o.key] && impStatus(o).s === "new"; });
   if (!IMP.officer){ IMP.err = "Choose the receiving officer first."; render(); return; }
+  var bad = todo.filter(function(o){ var n = (IMP.slots[o.key] || []).length; return n && Math.abs(impSlotSum(o.key) - o.credit) >= 0.005; });
+  if (bad.length){ IMP.err = "The slots must add up to the transfer amount. Check line" + (bad.length > 1 ? "s " : " ") + bad.map(function(o){ return o.no + " (slots " + money(impSlotSum(o.key)) + ", transfer " + money(o.credit) + ")"; }).join(", ") + ", or remove the slots to receipt it as any amount."; render(); return; }
+  IMP.pick = null;
   IMP.busy = true; IMP.err = ""; IMP.done = null; render();
   var refs = [], fails = [];
   todo.reduce(function(p, o){
@@ -543,9 +562,11 @@ function processImport(){
       var pn = det.search(/PayNow\s*:/i);
       var desc = pn > -1 ? det.slice(pn) : (at > -1 && det.slice(at + owner.length).trim()) || det.replace(/^PAYMENT\/TRANSFER\s+(OTHR\s+)?S\$\s*/i, "");
       desc = ("Bank transfer: " + desc).slice(0, 60);
-      return api({ action: "manual", slotKey: "general", amount: o.credit.toFixed(2), anonymous: IMP.tv === "anon", displayName: IMP.tv === "anon" ? "" : owner.slice(0, 32), donorName: owner.slice(0, 80), source: "bank",
-        bankRef: ("OCBC " + [o["Post Date"], o["Our Ref"], o["Transaction Type Code"]].filter(Boolean).join(" ")).slice(0, 80), note: desc, officer: IMP.officer, paidDate: pd, importKey: o.key })
-        .then(function(r){ if (r && r.row && !r.error){ refs.push(r.row._id); delete IMP.sel[o.key]; } else if (r && r.error === "duplicate"){ delete IMP.sel[o.key]; } else fails.push("line " + o.no); })
+      var ks = IMP.slots[o.key] || [];
+      var slotPart = ks.length > 1 ? { slotKeys: ks.slice() } : ks.length === 1 ? { slotKey: ks[0] } : { slotKey: "general", amount: o.credit.toFixed(2) };
+      return api(Object.assign({ action: "manual", anonymous: IMP.tv === "anon", displayName: IMP.tv === "anon" ? "" : owner.slice(0, 32), donorName: owner.slice(0, 80), source: "bank",
+        bankRef: ("OCBC " + [o["Post Date"], o["Our Ref"], o["Transaction Type Code"]].filter(Boolean).join(" ")).slice(0, 80), note: desc, officer: IMP.officer, paidDate: pd, importKey: o.key }, slotPart))
+        .then(function(r){ if (r && r.row && !r.error){ refs.push(r.row._id); delete IMP.sel[o.key]; delete IMP.slots[o.key]; } else if (r && r.error === "duplicate"){ delete IMP.sel[o.key]; } else fails.push("line " + o.no + (r && r.error === "taken" ? " (slot " + slotTxt(r.slotKey || "") + " was just taken; choose another)" : "")); })
         .catch(function(){ fails.push("line " + o.no); });
     });
   }, Promise.resolve()).then(function(){
@@ -664,6 +685,12 @@ function wire(){
       typing($("imp-all"), function(v){ IMP.all = v; });
       document.querySelectorAll("[data-q]").forEach(function(el){ typing(el, function(v){ IMP.q[el.dataset.q] = v; }); });
       $("imp-go").onclick = processImport;
+      on("[data-imppick]", "onclick", function(e){ IMP.pick = { key: e.currentTarget.dataset.imppick, day: 0, slot: "" }; IMP.sel[IMP.pick.key] = true; render(); });
+      on("[data-impdone]", "onclick", function(){ IMP.pick = null; render(); });
+      on("[data-impday]", "onchange", function(e){ IMP.pick.day = +e.target.value; IMP.pick.slot = ""; render(); });
+      on("[data-impslot]", "onchange", function(e){ IMP.pick.slot = e.target.value; });
+      on("[data-impadd]", "onclick", function(){ var k = IMP.pick.key; if (!IMP.pick.slot) return; (IMP.slots[k] = IMP.slots[k] || []).push(IMP.pick.slot); IMP.pick.slot = ""; render(); });
+      on("[data-impun]", "onclick", function(e){ var raw = e.currentTarget.dataset.impun, cut = raw.lastIndexOf("|"), v = [raw.slice(0, cut), raw.slice(cut + 1)], l = IMP.slots[v[0]] || [], i = l.indexOf(v[1]); if (i >= 0) l.splice(i, 1); if (!l.length) delete IMP.slots[v[0]]; render(); });
     }
   }
   if (S.tab === "export"){
