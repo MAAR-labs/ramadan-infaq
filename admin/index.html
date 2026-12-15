@@ -412,6 +412,7 @@ function words(n){
 }
 var METHOD = { cash: "Cash", bank: "Bank transfer / PayNow to UEN", nets: "NETS", cheque: "Cheque", card: "Debit/credit card (HitPay)", paynow_online: "PayNow (HitPay)" };
 function methodName(b){ var m = String(b.method || b.source || "").toLowerCase(); return METHOD[m] || (/paynow/.test(m) ? "PayNow (HitPay)" : /card/.test(m) ? "Debit/credit card (HitPay)" : m || "Online (HitPay)"); }
+function contactRows(b){ var r = []; if (b.email) r.push(["Donor email", b.email]); if (b.phone) r.push(["Donor phone", b.phone]); return r; }
 function groupOf(b){ return b && b.groupRef ? S.rows.filter(function(x){ return x.groupRef === b.groupRef && x.status !== "cancelled" && x.status !== "released" && x.status !== "error"; }).sort(function(x, y){ return (x.day - y.day) || String(x.slotKey).localeCompare(String(y.slotKey), undefined, { numeric: true }); }) : [b]; }
 function receiptPage(b){
   var grp = groupOf(b);
@@ -419,7 +420,7 @@ function receiptPage(b){
   var amt = Number(b.amountPaid || b.amount), paid = b.paidAt ? new Date(b.paidAt) : new Date();
   var when = paid.toLocaleString("en-SG", b.paidDateOnly ? { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric" } : { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
   var purpose = isGen(b) ? "Ramadan Infaq 1448H · General infaq (any amount)" : "Ramadan Infaq 1448H · " + dayLabel(b.day) + " " + (S.board && S.board.startDate ? S.board.startDate.slice(0, 4) : "") + " · Slot " + slotTxt(b.slotKey);
-  var rows = [["Receipt no.", b._id], ["Receipt date", when], ["Received from", b.donorName || nameOf(b)], ["Name on board / TV", nameOf(b)], ["Amount", money(amt) + " (SGD)"], ["Payment mode", methodName(b)]];
+  var rows = [["Receipt no.", b._id], ["Receipt date", when], ["Received from", b.donorName || nameOf(b)]].concat(contactRows(b)).concat([["Name on board / TV", nameOf(b)], ["Amount", money(amt) + " (SGD)"], ["Payment mode", methodName(b)]]);
   if (b.bankRef) rows.push([b.method === "cheque" ? "Cheque no. / bank" : "Payment reference", b.bankRef]);
   if (b.hitpayPaymentId) rows.push(["HitPay payment ID", b.hitpayPaymentId]);
   rows.push(["For", purpose]);
@@ -435,10 +436,17 @@ function receiptPageGroup(g){
   var b = g[0], amt = g.reduce(function(t, x){ return t + Number(x.amountPaid || x.amount); }, 0);
   var paid = new Date(Math.max.apply(null, g.map(function(x){ return x.paidAt ? new Date(x.paidAt).getTime() : 0; })) || Date.now());
   var when = paid.toLocaleString("en-SG", b.paidDateOnly ? { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric" } : { timeZone: "Asia/Singapore", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
-  var rows = [["Receipt no.", b.groupRef], ["Receipt date", when], ["Received from", b.donorName || nameOf(b)], ["Name on board / TV", nameOf(b)], ["Amount", money(amt) + " (SGD)"], ["Payment mode", methodName(b)]];
+  var rows = [["Receipt no.", b.groupRef], ["Receipt date", when], ["Received from", b.donorName || nameOf(b)]].concat(contactRows(b)).concat([["Name on board / TV", nameOf(b)], ["Amount", money(amt) + " (SGD)"], ["Payment mode", methodName(b)]]);
   if (b.bankRef) rows.push([b.method === "cheque" ? "Cheque no. / bank" : "Payment reference", b.bankRef]);
   if (b.hitpayPaymentId) rows.push(["HitPay payment ID", b.hitpayPaymentId]);
-  g.forEach(function(x, i){ rows.push([i ? "" : "For (" + g.length + " slots)", "Ramadan Infaq 1448H · " + dayLabel(x.day) + " · Slot " + slotTxt(x.slotKey) + " · " + money(x.amountPaid || x.amount)]); });
+  var nSlots = g.filter(function(x){ return !isGen(x); }).length;
+  var lines = [], byKey = {};
+  g.forEach(function(x){ var k = isGen(x) ? "zz-general" : String(x.day).padStart(2, "0") + "-" + String(x.amount).padStart(5, "0"); if (!byKey[k]){ byKey[k] = []; lines.push(k); } byKey[k].push(x); });
+  lines.sort().forEach(function(k, i){ var xs = byKey[k], x = xs[0], tot = xs.reduce(function(t, y){ return t + Number(y.amountPaid || y.amount); }, 0);
+    var nums = xs.map(function(y){ return +String(y.slotKey).split("-")[2]; }).sort(function(p, q){ return p - q; }), runs = [];
+    nums.forEach(function(n){ var r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); });
+    var txt = isGen(x) ? "General infaq (any amount) · " + money(tot) : dayLabel(x.day) + " · " + (xs.length > 1 ? xs.length + " × " + money(x.amount) + " = " + money(tot) : money(x.amount)) + " · slot" + (xs.length > 1 ? "s " : " ") + x.day + "·" + x.amount + "·" + runs.map(function(r){ return r[0] === r[1] ? r[0] : r[0] + "–" + r[1]; }).join(", ");
+    rows.push([i ? "" : "For (" + nSlots + " slot" + (nSlots === 1 ? "" : "s") + (nSlots < g.length ? " + any amount" : "") + ")", (i ? "" : "Ramadan Infaq 1448H · ") + txt]); });
   if (b.note) rows.push(["Description", b.note]);
   rows.push(["Received by", b.officer || (b.source === "online" ? "System" : "—")]);
   var logo = RECEIPT_LOGO, q = (S.board && S.board.queries) || "9116 9461";
@@ -469,7 +477,7 @@ function openReceipt(refs){
 // ---------- Bank import (OCBC statement CSV) ----------
 var OCBC_HEAD = ["Account No.","Account Currency","Opening Balance","Closing Book Balance","Closing Available Balance","Total Credit Amount","Total Credit Count","Statement Value Date","Total Debit Count","Total Debit Amount","Hold Amount","Statement Date","Post Date","Debit Amount","Credit Amount","Transaction Type Code","Ref For Account Owner","Statement Details Info","Our Ref","Supplementary Details"];
 var IMP_COLS = [["Statement Date","Statement date"],["Post Date","Post date"],["Debit Amount","Debit"],["Credit Amount","Credit"],["Transaction Type Code","Type"],["Ref For Account Owner","Ref for account owner"],["Statement Details Info","Statement details"],["Our Ref","Our ref"],["Supplementary Details","Supplementary details"]];
-var IMP = { file: "", rows: [], q: {}, all: "", filter: "new", sel: {}, officer: "", tv: "anon", busy: false, done: null, err: "", slots: {}, pick: null };
+var IMP = { file: "", rows: [], q: {}, all: "", filter: "new", sel: {}, officer: "", tv: "anon", busy: false, done: null, err: "", slots: {}, pick: null, info: {} };
 function num(v){ var n = Number(String(v || "").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : 0; }
 function ymd(v){ var m = String(v || "").match(/(\d{4})-?(\d{2})-?(\d{2})/); if (!m) return { raw: v || "", iso: "" }; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return { raw: v, iso: m[1] + "-" + m[2] + "-" + m[3], nice: d.getUTCDate() + " " + MONS[d.getUTCMonth()] + " " + m[1] }; }
 function importCsv(text, name){
@@ -486,7 +494,7 @@ function importCsv(text, name){
     seen[base] = (seen[base] || 0) + 1; o.key = base + "|" + seen[base];
     return o;
   });
-  IMP.file = name; IMP.sel = {}; IMP.done = null; IMP.err = ""; IMP.slots = {}; IMP.pick = null;
+  IMP.file = name; IMP.sel = {}; IMP.done = null; IMP.err = ""; IMP.slots = {}; IMP.pick = null; IMP.info = {};
 }
 function impStatus(o){
   if (!(o.credit > 0)) return { s: "debit", label: "Debit · skipped" };
@@ -507,15 +515,25 @@ function impSlotSum(k){ return (IMP.slots[k] || []).reduce(function(t, x){ retur
 function impTaken(){ var t = {}; Object.keys(IMP.slots).forEach(function(k){ (IMP.slots[k] || []).forEach(function(x){ t[x] = 1; }); }); return t; }
 function impSlotCell(o){
   var k = o.key, list = IMP.slots[k] || [], sum = impSlotSum(k), ok = Math.abs(sum - o.credit) < 0.005;
-  var chips = list.map(function(x){ return '<span class="tag p-paid" style="display:inline-flex;gap:4px;align-items:center;margin:2px 4px 2px 0">' + esc(dayLabel(+x.split("-")[0])) + ' · ' + esc(slotTxt(x)) + ' <button type="button" data-impun="' + esc(k) + '|' + esc(x) + '" aria-label="Remove ' + esc(x) + '" style="border:0;background:none;cursor:pointer;font:inherit;padding:0 2px">✕</button></span>'; }).join("");
+  var grp = {}, order = []; list.forEach(function(x){ var p = x.split("-"), g = p[0] + "-" + p[1]; if (!grp[g]){ grp[g] = []; order.push(g); } grp[g].push(x); });
+  order.sort(function(x, y){ var a = x.split("-"), b = y.split("-"); return (a[0] - b[0]) || (a[1] - b[1]); });
+  var chips = order.map(function(g){ var n = grp[g].length, p = g.split("-"); return '<span class="tag p-paid" style="display:inline-flex;gap:4px;align-items:center;margin:2px 4px 2px 0" title="' + esc(grp[g].map(slotTxt).join(", ")) + '">' + esc(dayLabel(+p[0])) + ' · ' + (n > 1 ? n + ' × ' : 'slot ' + esc(slotTxt(grp[g][0])) + ' · ') + money(+p[1]) + ' <button type="button" data-impun="' + esc(k) + '|' + esc(g) + '" aria-label="Remove these slots" style="border:0;background:none;cursor:pointer;font:inherit;padding:0 2px">✕</button></span>'; }).join("");
   var h = list.length ? '<div>' + chips + '</div><small style="color:' + (ok ? "var(--forest)" : "#B42318") + '">Slots ' + money(sum) + ' of ' + money(o.credit) + (ok ? " ✓" : sum > o.credit ? " · too much" : " · " + money(o.credit - sum) + " left") + '</small>' : '<small class="muted">Any amount (no slot)</small>';
+  var inf = IMP.info[k] || {};
+  if (list.length && sum < o.credit - 0.005) h += '<label style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px"><input type="checkbox" data-imprest="' + esc(k) + '"' + (inf.rest ? " checked" : "") + '> Put the remaining ' + money(o.credit - sum) + ' as any-amount gift (same receipt)</label>';
   if (IMP.pick && IMP.pick.key === k){
     var taken = impTaken(), d = IMP.pick.day, open = d ? openOf(d).filter(function(s){ return !taken[s.k]; }) : [];
-    if (!open.some(function(s){ return s.k === IMP.pick.slot; })) IMP.pick.slot = open.length ? open[0].k : "";
-    h += '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><select data-impday aria-label="Day"><option value="0">Day…</option>' + S.board.days.map(function(x){ return '<option value="' + x.day + '"' + (x.day === d ? " selected" : "") + '>' + esc(dayLabel(x.day)) + '</option>'; }).join("") + '</select>' +
-      (d ? '<select data-impslot aria-label="Open slot">' + (open.length ? open.map(function(s){ return '<option value="' + s.k + '"' + (s.k === IMP.pick.slot ? " selected" : "") + '>' + esc(slotTxt(s.k)) + ' · ' + money(s.a) + '</option>'; }).join("") : '<option value="">No open slots</option>') + '</select>' : "") +
-      '<button type="button" class="btn line sm" data-impadd' + (IMP.pick.slot ? "" : " disabled") + '>+ Add</button><button type="button" class="btn sm" data-impdone>Done</button></div>';
-  } else h += '<div><button type="button" class="btn line sm" style="margin-top:4px;white-space:nowrap" data-imppick="' + esc(k) + '">' + (list.length ? "Change slots" : "Choose slot(s)") + '</button></div>';
+    var tiers = {}; open.forEach(function(s){ tiers[s.a] = (tiers[s.a] || 0) + 1; });
+    var amts = Object.keys(tiers).map(Number).sort(function(x, y){ return x - y; });
+    if (amts.indexOf(IMP.pick.amt) < 0) IMP.pick.amt = amts.length ? amts[0] : 0;
+    var maxQ = tiers[IMP.pick.amt] || 0; IMP.pick.qty = Math.max(1, Math.min(IMP.pick.qty || 1, maxQ || 1));
+    h += '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center"><select data-impday aria-label="Night"><option value="0">Night…</option>' + S.board.days.map(function(x){ return '<option value="' + x.day + '"' + (x.day === d ? " selected" : "") + '>' + esc(dayLabel(x.day)) + '</option>'; }).join("") + '</select>' +
+      (d ? (amts.length ? '<select data-impamt aria-label="Amount">' + amts.map(function(v){ return '<option value="' + v + '"' + (v === IMP.pick.amt ? " selected" : "") + '>' + money(v) + ' · ' + tiers[v] + ' open</option>'; }).join("") + '</select>' +
+        '<label style="display:flex;gap:4px;align-items:center;font-size:12px">×<input type="number" data-impqty min="1" max="' + maxQ + '" value="' + IMP.pick.qty + '" style="width:64px;min-height:32px;padding:4px 6px" aria-label="How many slots"></label>' : '<span class="muted" style="font-size:12px">No open slots this night</span>') : "") +
+      '<button type="button" class="btn line sm" data-impadd' + (d && maxQ ? "" : " disabled") + '>+ Add</button><button type="button" class="btn sm" data-impdone>Done</button></div>' +
+      (o.credit - sum > 0.005 && d && IMP.pick.amt ? '<small class="muted">Tip: ' + money(o.credit - sum) + ' left = ' + Math.floor((o.credit - sum) / IMP.pick.amt) + ' more × ' + money(IMP.pick.amt) + '</small>' : "") +
+      '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input type="email" data-impemail placeholder="Donor email (optional)" value="' + esc(inf.email || "") + '" style="min-height:32px;padding:4px 8px;font-size:12px;width:200px"><input type="tel" data-impphone placeholder="Donor phone (optional)" value="' + esc(inf.phone || "") + '" style="min-height:32px;padding:4px 8px;font-size:12px;width:150px"></div>';
+  } else h += '<div><button type="button" class="btn line sm" style="margin-top:4px;white-space:nowrap" data-imppick="' + esc(k) + '">' + (list.length ? "Change slots" : "Choose slot(s)") + '</button></div>' + (inf.email || inf.phone ? '<small class="muted">' + esc([inf.email, inf.phone].filter(Boolean).join(" · ")) + '</small>' : "");
   return h;
 }
 function importTab(){
@@ -550,8 +568,8 @@ function importTab(){
 function processImport(){
   var todo = IMP.rows.filter(function(o){ return IMP.sel[o.key] && impStatus(o).s === "new"; });
   if (!IMP.officer){ IMP.err = "Choose the receiving officer first."; render(); return; }
-  var bad = todo.filter(function(o){ var n = (IMP.slots[o.key] || []).length; return n && Math.abs(impSlotSum(o.key) - o.credit) >= 0.005; });
-  if (bad.length){ IMP.err = "The slots must add up to the transfer amount. Check line" + (bad.length > 1 ? "s " : " ") + bad.map(function(o){ return o.no + " (slots " + money(impSlotSum(o.key)) + ", transfer " + money(o.credit) + ")"; }).join(", ") + ", or remove the slots to receipt it as any amount."; render(); return; }
+  var bad = todo.filter(function(o){ var n = (IMP.slots[o.key] || []).length, sm = impSlotSum(o.key), rest = (IMP.info[o.key] || {}).rest; return n && Math.abs(sm - o.credit) >= 0.005 && !(rest && sm < o.credit); });
+  if (bad.length){ IMP.err = "The slots must add up to the transfer amount. Check line" + (bad.length > 1 ? "s " : " ") + bad.map(function(o){ return o.no + " (slots " + money(impSlotSum(o.key)) + ", transfer " + money(o.credit) + ")"; }).join(", ") + ", tick \"Put the remaining as any-amount gift\", or remove the slots to receipt it as any amount."; render(); return; }
   IMP.pick = null;
   IMP.busy = true; IMP.err = ""; IMP.done = null; render();
   var refs = [], fails = [];
@@ -563,10 +581,12 @@ function processImport(){
       var desc = pn > -1 ? det.slice(pn) : (at > -1 && det.slice(at + owner.length).trim()) || det.replace(/^PAYMENT\/TRANSFER\s+(OTHR\s+)?S\$\s*/i, "");
       desc = ("Bank transfer: " + desc).slice(0, 60);
       var ks = IMP.slots[o.key] || [];
-      var slotPart = ks.length > 1 ? { slotKeys: ks.slice() } : ks.length === 1 ? { slotKey: ks[0] } : { slotKey: "general", amount: o.credit.toFixed(2) };
+      var inf = IMP.info[o.key] || {}, restAmt = ks.length && inf.rest ? Math.round((o.credit - impSlotSum(o.key)) * 100) / 100 : 0;
+      var slotPart = ks.length > 1 || restAmt > 0 ? { slotKeys: ks.slice(), restAmount: restAmt > 0 ? restAmt.toFixed(2) : 0 } : ks.length === 1 ? { slotKey: ks[0] } : { slotKey: "general", amount: o.credit.toFixed(2) };
+      slotPart.email = (inf.email || "").trim(); slotPart.phone = (inf.phone || "").trim();
       return api(Object.assign({ action: "manual", anonymous: IMP.tv === "anon", displayName: IMP.tv === "anon" ? "" : owner.slice(0, 32), donorName: owner.slice(0, 80), source: "bank",
         bankRef: ("OCBC " + [o["Post Date"], o["Our Ref"], o["Transaction Type Code"]].filter(Boolean).join(" ")).slice(0, 80), note: desc, officer: IMP.officer, paidDate: pd, importKey: o.key }, slotPart))
-        .then(function(r){ if (r && r.row && !r.error){ refs.push(r.row._id); delete IMP.sel[o.key]; delete IMP.slots[o.key]; } else if (r && r.error === "duplicate"){ delete IMP.sel[o.key]; } else fails.push("line " + o.no + (r && r.error === "taken" ? " (slot " + slotTxt(r.slotKey || "") + " was just taken; choose another)" : "")); })
+        .then(function(r){ if (r && r.row && !r.error){ refs.push(r.row._id); delete IMP.sel[o.key]; delete IMP.slots[o.key]; delete IMP.info[o.key]; } else if (r && r.error === "duplicate"){ delete IMP.sel[o.key]; } else fails.push("line " + o.no + (r && r.error === "taken" ? " (slot " + slotTxt(r.slotKey || "") + " was just taken; choose another)" : "")); })
         .catch(function(){ fails.push("line " + o.no); });
     });
   }, Promise.resolve()).then(function(){
@@ -685,12 +705,18 @@ function wire(){
       typing($("imp-all"), function(v){ IMP.all = v; });
       document.querySelectorAll("[data-q]").forEach(function(el){ typing(el, function(v){ IMP.q[el.dataset.q] = v; }); });
       $("imp-go").onclick = processImport;
-      on("[data-imppick]", "onclick", function(e){ IMP.pick = { key: e.currentTarget.dataset.imppick, day: 0, slot: "" }; IMP.sel[IMP.pick.key] = true; render(); });
+      on("[data-imppick]", "onclick", function(e){ IMP.pick = { key: e.currentTarget.dataset.imppick, day: 0, amt: 0, qty: 1 }; IMP.sel[IMP.pick.key] = true; render(); });
       on("[data-impdone]", "onclick", function(){ IMP.pick = null; render(); });
-      on("[data-impday]", "onchange", function(e){ IMP.pick.day = +e.target.value; IMP.pick.slot = ""; render(); });
-      on("[data-impslot]", "onchange", function(e){ IMP.pick.slot = e.target.value; });
-      on("[data-impadd]", "onclick", function(){ var k = IMP.pick.key; if (!IMP.pick.slot) return; (IMP.slots[k] = IMP.slots[k] || []).push(IMP.pick.slot); IMP.pick.slot = ""; render(); });
-      on("[data-impun]", "onclick", function(e){ var raw = e.currentTarget.dataset.impun, cut = raw.lastIndexOf("|"), v = [raw.slice(0, cut), raw.slice(cut + 1)], l = IMP.slots[v[0]] || [], i = l.indexOf(v[1]); if (i >= 0) l.splice(i, 1); if (!l.length) delete IMP.slots[v[0]]; render(); });
+      on("[data-impday]", "onchange", function(e){ IMP.pick.day = +e.target.value; IMP.pick.amt = 0; IMP.pick.qty = 1; render(); });
+      on("[data-impamt]", "onchange", function(e){ IMP.pick.amt = +e.target.value; IMP.pick.qty = 1; render(); });
+      on("[data-impqty]", "oninput", function(e){ IMP.pick.qty = Math.max(1, parseInt(e.target.value, 10) || 1); });
+      on("[data-impadd]", "onclick", function(){ var k = IMP.pick.key, taken = impTaken(), q = $("app").querySelector("[data-impqty]"); if (q) IMP.pick.qty = Math.max(1, parseInt(q.value, 10) || 1);
+        var add = openOf(IMP.pick.day, IMP.pick.amt).filter(function(s){ return !taken[s.k]; }).slice(0, IMP.pick.qty).map(function(s){ return s.k; });
+        if (add.length){ IMP.slots[k] = (IMP.slots[k] || []).concat(add); } IMP.pick.qty = 1; render(); });
+      on("[data-impemail]", "oninput", function(e){ var k = IMP.pick.key; (IMP.info[k] = IMP.info[k] || {}).email = e.target.value; });
+      on("[data-impphone]", "oninput", function(e){ var k = IMP.pick.key; (IMP.info[k] = IMP.info[k] || {}).phone = e.target.value; });
+      on("[data-imprest]", "onchange", function(e){ var k = e.currentTarget.dataset.imprest; (IMP.info[k] = IMP.info[k] || {}).rest = e.target.checked; render(); });
+      on("[data-impun]", "onclick", function(e){ var raw = e.currentTarget.dataset.impun, cut = raw.lastIndexOf("|"), v = [raw.slice(0, cut), raw.slice(cut + 1)], l = (IMP.slots[v[0]] || []).filter(function(x){ var p = x.split("-"); return p[0] + "-" + p[1] !== v[1]; }); if (l.length) IMP.slots[v[0]] = l; else delete IMP.slots[v[0]]; render(); });
     }
   }
   if (S.tab === "export"){
@@ -709,7 +735,7 @@ function wire(){
 if (key) refresh(); else login("");
 setInterval(function(){
   var a = document.activeElement;
-  if (!key || !S.cfg || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || S.editing || S.moving || S.armed) return;
+  if (!key || !S.cfg || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || S.editing || S.moving || S.armed || IMP.pick) return;
   if (S.tab === "live" || S.tab === "stickers" || Date.now() - (S._last || 0) > 45000){ S._last = Date.now(); refresh(); }
 }, 15000);
 })();
