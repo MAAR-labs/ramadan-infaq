@@ -130,22 +130,22 @@ body{font-family:Poppins,"Helvetica Neue",Arial,sans-serif;color:#fff}
   <main class="mid">
     <section class="scenes">
       <div class="tabs" id="tabs"></div>
-      <div class="scene" data-s="0"><h2 id="s0t"></h2><p class="sub" id="s0s"></p><div class="today" id="s0g"></div></div>
-      <div class="scene" data-s="1"><h2>All donors · <em>Days 1–15</em></h2><p class="sub">Rows move so every name gets its turn.</p><div class="board" id="s1g"></div></div>
-      <div class="scene" data-s="2"><h2>All donors · <em>Days 16–30</em></h2><p class="sub">The last 10 nights have more slots.</p><div class="board" id="s2g"></div></div>
+      <div class="scene" data-s="0"><h2>All donors · <em>Days 1–10</em></h2><p class="sub">Rows move so every name gets its turn.</p><div class="board" id="b1"></div></div>
+      <div class="scene" data-s="1"><h2>All donors · <em>Days 11–20</em></h2><p class="sub">Rows move so every name gets its turn.</p><div class="board" id="b2"></div></div>
+      <div class="scene" data-s="2"><h2>All donors · <em>Days 21–30</em></h2><p class="sub">The last 10 nights have more slots.</p><div class="board" id="b3"></div></div>
       <div class="scene" data-s="3"><h2>Slots still <em>open</em></h2><p class="sub" id="s3s"></p><div class="left" id="s3g"></div></div>
     </section>
     <aside class="side">
-      <div class="qr-card"><div class="qr" id="qr"></div><div><h3>Scan to book your slot</h3><p>Pick a day and an open slot, pay by PayNow or card, and your name appears here within seconds. You can also give any amount.</p></div></div>
-      <div class="legend" id="legend"></div>
       <div class="feed"><h4><span class="dot" id="dot"></span><span id="feedT">Latest infaq</span></h4><ul id="feed"></ul></div>
+      <div class="legend" id="legend"></div>
+      <div class="qr-card"><div class="qr" id="qr"></div><div><h3>Scan to book your slot</h3><p>Pick a day and an open slot, pay by PayNow or card, and your name appears here within seconds. You can also give any amount.</p></div></div>
     </aside>
   </main>
   <footer class="ticker"><div class="lbl">جَزَاكَ ٱللَّهُ خَيْرًا</div><div class="track" id="track"></div></footer>
   <div class="flag" id="flag" hidden>Test mode · not real donations</div>
   <div class="ann" id="ann" aria-live="polite"><div class="ann-card"><div class="ar">جَزَاكَ ٱللَّهُ خَيْرًا</div><div class="k">Jazakallahu khairan</div><div class="who" id="annWho"></div><div class="what" id="annWhat"></div><div class="note" id="annNote" hidden></div></div></div>
 </div>
-<div class="ctrl" id="ctrl"><button id="cPrev">◀ Day</button><button id="cNext">Day ▶</button><button id="cToday">Today</button><button id="cFull">Full screen</button></div>
+<div class="ctrl" id="ctrl"><button id="cPrev">◀ Prev</button><button id="cNext">Next ▶</button><button id="cFull">Full screen</button></div>
 <script>
 var API = "https://www.alabdulrazak.com/_functions/";
 
@@ -173,19 +173,9 @@ function render(){
   $("tOf").textContent = "of " + money(B.target) + " · " + B.count + " of " + B.slotCount + " slots";
   $("tBar").style.width = Math.min(100, B.total / B.target * 100) + "%";
   $("flag").hidden = B.mode === "live";
-  var filled = day.slots.filter(function(s){ return s.s === "p"; }).length, n = day.slots.length;
-  $("s0t").innerHTML = "Today's donors · <em>Day " + d + "</em>" + (d > 20 ? " · last 10 nights" : "");
-  $("s0s").textContent = filled < n ? filled + " of " + n + " slots filled. Scan the QR code to take one of the " + (n - filled) + " open slots." : "All " + n + " slots are filled. Jazakallahu khairan.";
-  var cols = n > 16 ? 8 : 5, rows = Math.ceil(n / cols), g = $("s0g");
-  g.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))"; g.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))"; g.style.setProperty("--fs", n > 16 ? "19px" : "24px");
-  setOnce(g, day.slots.map(function(s){
-    var h = '<div class="h">$' + s.a + '<span>' + s.k.replace(/-/g,"·") + '</span></div>';
-    if (s.s === "o") return '<div class="tt o" style="--c:' + tc(s.a) + '">' + h + '<div class="b">Open</div></div>';
-    if (s.s === "h") return '<div class="tt h2" style="--c:' + tc(s.a) + '">' + h + '<div class="b"><div class="nm">Reserved…</div></div></div>';
-    return '<div class="tt' + (s.k === freshKey ? " fresh" : "") + '" style="--c:' + tc(s.a) + '">' + h + '<div class="b"><div class="nm">' + esc(s.n) + '</div></div></div>';
-  }).join(""));
-  mountBoard($("s1g"), rows15(1, 15));
-  mountBoard($("s2g"), rows15(16, 30));
+  mountBoard($("b1"), rows15(1, 10));
+  mountBoard($("b2"), rows15(11, 20));
+  mountBoard($("b3"), rows15(21, 30));
   var openTotal = 0;
   setOnce($("s3g"), B.days.map(function(x){
     var o = x.slots.filter(function(s){ return s.s === "o"; }).length, past = B.today >= 1 && x.day < B.today; if (!past) openTotal += o;
@@ -224,7 +214,7 @@ function mountBoard(el, html){
     }
   });
 }
-var SCENES = [{k:"Today",dur:20},{k:"Days 1–15",dur:24},{k:"Days 16–30",dur:24},{k:"Open slots",dur:12}], sceneIx = 0, sceneT = null, freshKey = "";
+var SCENES = [{k:"Days 1–10",dur:22},{k:"Days 11–20",dur:22},{k:"Days 21–30",dur:26},{k:"Open slots",dur:12}], sceneIx = 0, sceneT = null, freshKey = "";
 function showScene(i){
   sceneIx = i;
   document.querySelectorAll(".scene").forEach(function(s){ s.classList.toggle("on", +s.dataset.s === i); });
@@ -239,7 +229,7 @@ function nextAnn(){
   $("annWhat").innerHTML = r.g ? "has given <b>" + money(r.a) + "</b> to the Ramadan infaq" : "has donated <b>" + money(r.a) + "</b> for Day " + r.day + " of Ramadan";
   $("annNote").hidden = !r.note; $("annNote").textContent = r.note ? "“" + r.note + "”" : "";
   freshKey = r.k;
-  if (!r.g && r.day === viewDay && sceneIx !== 0) showScene(0);
+  if (!r.g && r.day >= 1){ var sc = Math.min(2, Math.floor((r.day - 1) / 10)); if (sceneIx !== sc) showScene(sc); }
   render();
   $("ann").classList.add("on");
   setTimeout(function(){ $("ann").classList.remove("on"); setTimeout(nextAnn, 900); }, 7000);
@@ -260,12 +250,11 @@ function poll(){
 function drawQR(){ var box = $("qr"); box.innerHTML = ""; try { new QRCode(box, { text: B.qrUrl || "https://www.alabdulrazak.com/ramadan", width: 168, height: 168, colorDark: "#123B1B", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); } catch(_) { box.textContent = "QR"; } }
 var idleT; function wake(){ $("ctrl").classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(function(){ $("ctrl").classList.add("idle"); }, 3500); }
 addEventListener("pointermove", wake); addEventListener("keydown", wake); wake();
-$("cPrev").onclick = function(){ manualDay = true; viewDay = Math.max(1, viewDay - 1); render(); showScene(0); };
-$("cNext").onclick = function(){ manualDay = true; viewDay = Math.min(30, viewDay + 1); render(); showScene(0); };
-$("cToday").onclick = function(){ manualDay = false; render(); showScene(0); };
+$("cPrev").onclick = function(){ showScene((sceneIx + SCENES.length - 1) % SCENES.length); };
+$("cNext").onclick = function(){ showScene((sceneIx + 1) % SCENES.length); };
 $("cFull").onclick = function(){ try { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); } catch(_){} try { navigator.wakeLock && navigator.wakeLock.request("screen"); } catch(_){} };
 showScene(0); poll();
-if (document.fonts) document.fonts.ready.then(function(){ ["s1g","s2g"].forEach(function(id){ $(id).dataset.sig = ""; }); render(); });
+if (document.fonts) document.fonts.ready.then(function(){ ["b1","b2","b3"].forEach(function(id){ $(id).dataset.sig = ""; }); render(); });
 })();
 </script>
 </body>
