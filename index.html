@@ -150,6 +150,7 @@ footer b{font-weight:500;color:var(--pine)}
 .tabs button.on b,.tabs button.on span{color:#fff}
 .tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .panehint{margin:0 0 24px;color:var(--body)}
+.pernames{display:grid;gap:10px;margin:4px 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
 #days button{position:relative}
 #days .pick{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--gold);color:#fff;font:600 12px/22px Poppins,sans-serif;font-style:normal;text-align:center;padding:0 6px}
 .sum dd .rm{margin-left:8px;border:0;background:none;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:4px}
@@ -303,7 +304,7 @@ var params = new URLSearchParams(location.search);
 var preview = params.get("preview") || "";
 var returnRef = params.get("ref") || "";
 var MAXCART = 10;
-var board = null, st = { day: 0, cart: [], anonymous: false, displayName: "", donorName: "", email: "", phone: "", note: "", busy: false, err: "" };
+var board = null, st = { day: 0, cart: [], perName: false, names: {}, anonymous: false, displayName: "", donorName: "", email: "", phone: "", note: "", busy: false, err: "" };
 function gdate(d){ return new Date(Date.parse(board.startDate + "T00:00:00+08:00") + (d-1)*864e5 + 8*3600e3); }
 function dateOf(d){ var t = gdate(d); return DAYN[t.getUTCDay()] + ", " + t.getUTCDate() + " " + MON[t.getUTCMonth()] + " " + t.getUTCFullYear(); }
 function hijri(d){ return d + " Ramadan 1448H"; }
@@ -365,7 +366,8 @@ function render(){
     return '<button type="button" data-day="' + d.day + '" class="' + (d.day > 20 ? "l10 " : "") + (d.day === st.day ? "sel" : "") + '"' + (past || !open ? " disabled" : "") + ' aria-pressed="' + (d.day === st.day) + '" aria-label="' + hijri(d.day) + ', ' + dateOf(d.day) + '"><b>' + d.day + '</b><span class="hj">Ramadan</span><span class="gd">' + (function(t){ return DAYN[t.getUTCDay()] + " " + t.getUTCDate() + " " + MON[t.getUTCMonth()]; })(gdate(d.day)) + '</span><small>' + (past ? "Past" : open ? open + " open" : "Full") + '</small>' + (function(n){ return n ? '<i class="pick" aria-label="' + n + ' selected">' + n + '</i>' : ""; })(st.cart.filter(function(k){ return +k.split("-")[0] === d.day; }).length) + '</button>';
   }).join("");
   var tiers = []; day.slots.forEach(function(s){ if (tiers.indexOf(s.a) < 0) tiers.push(s.a); });
-  var nameOk = st.anonymous || st.displayName.trim().length >= 2;
+  function namesOk(){ return st.anonymous || st.displayName.trim().length >= 2 || (st.perName && st.cart.length > 1 && st.cart.every(function(k){ return (st.names[k] || "").trim().length >= 2; })); }
+  var nameOk = namesOk();
   var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim());
   var label = isOddNight(st.day) ? "Odd night" : st.day > 20 ? "Last 10 nights" : "Night " + st.day + " of 30";
   app.innerHTML =
@@ -384,6 +386,8 @@ function render(){
             '<label class="f">Your full name <small>For our records and your receipt. Not shown publicly.</small><input type="text" id="donorName" maxlength="80" autocomplete="name" value="' + esc(st.donorName) + '"></label>' +
           '</div>' +
           '<label class="chk"><input type="checkbox" id="anonymous"' + (st.anonymous ? " checked" : "") + '> Show my name as “Hamba Allah”</label>' +
+          (cart.length > 1 && !st.anonymous ? '<label class="chk"><input type="checkbox" id="perName"' + (st.perName ? " checked" : "") + '> Use a different name for each slot</label>' +
+            (st.perName ? '<div class="pernames">' + cart.map(function(c){ return '<label class="f">' + esc(hijri(c.d)) + ' · slot ' + esc(c.k.replace(/-/g, "·")) + ' · ' + money(c.a) + '<input type="text" data-nm="' + c.k + '" maxlength="32" placeholder="' + esc(st.displayName.trim() || "Name for this slot") + '" value="' + esc(st.names[c.k] || "") + '"></label>'; }).join("") + '<p class="note" style="margin:0">Leave a box empty to use the name above.</p></div>' : "") : "") +
           '<div class="grid2">' +
             '<label class="f">Email <small>HitPay sends your receipt here.</small><input type="email" id="email" maxlength="120" autocomplete="email" inputmode="email" value="' + esc(st.email) + '"></label>' +
             '<label class="f">Phone number (optional) <small>We\'ll only use this to contact you if there\'s a problem with your booking or payment.</small><input type="tel" id="phone" maxlength="20" autocomplete="tel" inputmode="tel" value="' + esc(st.phone) + '"></label>' +
@@ -407,8 +411,10 @@ function render(){
   if (window.IntersectionObserver && $("cartbar") && $("pay")){ if (window._cbo) window._cbo.disconnect(); window._cbo = new IntersectionObserver(function(en){ var cb = $("cartbar"); if (cb) cb.style.visibility = en[0].isIntersecting ? "hidden" : "visible"; }); window._cbo.observe($("pay")); }
   if ($("toDetails")) $("toDetails").onclick = function(){ var dt = $("details"); if (dt) dt.scrollIntoView({ behavior: "smooth", block: "start" }); var f = $("displayName"); if (f && !f.disabled) setTimeout(function(){ f.focus({ preventScroll: true }); }, 400); };
   if (cur){
-    ["displayName","donorName","email","phone","note"].forEach(function(id){ $(id).oninput = function(e){ st[id] = e.target.value; var ok1 = st.anonymous || st.displayName.trim().length >= 2, ok2 = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim()); $("pay").disabled = !(ok1 && ok2) || st.busy; }; });
+    ["displayName","donorName","email","phone","note"].forEach(function(id){ $(id).oninput = function(e){ st[id] = e.target.value; var ok1 = namesOk(), ok2 = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim()); $("pay").disabled = !(ok1 && ok2) || st.busy; }; });
     $("anonymous").onchange = function(e){ st.anonymous = e.target.checked; render(); };
+    if ($("perName")) $("perName").onchange = function(e){ st.perName = e.target.checked; render(); };
+    [].forEach.call(document.querySelectorAll("[data-nm]"), function(x){ x.oninput = function(){ st.names[x.dataset.nm] = x.value; $("pay").disabled = !(namesOk() && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(st.email.trim())) || st.busy; }; });
     $("pay").onclick = pay;
   }
 }
@@ -416,7 +422,8 @@ var ERR = { taken: "Someone has just taken this slot. Please choose another.", c
 var FIELD = { displayName: "Please enter the name to show (2 to 32 characters, no web links).", email: "Please enter a valid email address.", note: "Please remove web links from the dedication.", slot: "Please choose your slots again.", slots: "You can choose up to " + MAXCART + " slots in one payment." };
 function pay(){
   st.busy = true; st.err = ""; render();
-  var body = { slotKeys: st.cart.slice(), displayName: st.displayName, anonymous: st.anonymous, donorName: st.donorName, email: st.email, phone: st.phone, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
+  var nm = {}; if (st.perName && !st.anonymous && st.cart.length > 1) st.cart.forEach(function(k){ var v = (st.names[k] || "").trim(); if (v) nm[k] = v; });
+  var body = { slotKeys: st.cart.slice(), names: nm, displayName: st.displayName.trim() || (nm[st.cart[0]] || ""), anonymous: st.anonymous, donorName: st.donorName, email: st.email, phone: st.phone, note: st.note, preview: preview, website: ($("website") || {}).value || "" };
   fetch(API + "infaqBook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then(function(r){ return r.json().catch(function(){ return { error: "server" }; }); })
     .then(function(res){
