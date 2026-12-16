@@ -234,33 +234,10 @@ function bookingsTab(){
     if (f.status === "active" && !/paid|held|review|unplaced/.test(b.status)) return false;
     if (f.status !== "active" && f.status !== "all" && b.status !== f.status) return false;
     if (f.day && String(b.day) !== f.day) return false;
-    if (f.rdate || f.rby || f.runrec){
-      if (!(b.status === "paid" || b.status === "unplaced")) return false;
-      if (f.rdate && paidYmd(b) !== f.rdate) return false;
-      if (f.rby && collector(b) !== f.rby) return false;
-      if (f.runrec && b.reconciled) return false;
-    }
     if (q && [b._id, b.groupRef, b.displayName, b.donorName, b.email, b.phone, b.bankRef, b.hitpayRequestId, b.hitpayPaymentId].join(" ").toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
   var h = '<div class="row"><input type="text" id="fq" placeholder="Search name, email, reference, HitPay ID" value="' + esc(f.q) + '" style="flex:1;min-width:220px" aria-label="Search"><select id="fs" aria-label="Status">' + [["active","Paid + pending"],["all","All"],["paid","Paid"],["held","Waiting for payment"],["review","Needs review"],["unplaced","Paid, no slot"],["released","Released"],["cancelled","Cancelled"],["error","Error"]].map(function(o){ return '<option value="' + o[0] + '"' + (f.status === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select><select id="fd" aria-label="Day"><option value="">All days</option>' + Array.from({ length: 30 }, function(_, i){ return '<option value="' + (i+1) + '"' + (f.day === String(i+1) ? " selected" : "") + '>Day ' + (i+1) + '</option>'; }).join("") + '</select><span class="muted">' + list.length + ' shown</span></div>';
-  var recOn = !!(f.rdate || f.rby || f.runrec);
-  var people = {}; S.rows.forEach(function(b){ if (b.status === "paid" || b.status === "unplaced") people[collector(b)] = 1; });
-  ["System (online)"].concat(OFFICERS || []).forEach(function(n){ people[n] = 1; });
-  var rh = '<div class="card" style="padding:14px 16px;margin:10px 0;background:var(--sand,#F6EFE3)"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
-    '<div><b>Reconcile</b><br><small class="muted">Pick a day and who collected. Only matching paid bookings are shown.</small></div>' +
-    '<label class="f" style="margin:0"><span>Collected on</span><input type="date" id="r-date" value="' + esc(f.rdate) + '"></label>' +
-    '<label class="f" style="margin:0"><span>Collected by</span><select id="r-by"><option value="">Everyone</option>' + Object.keys(people).sort(function(a, b){ return a === "System (online)" ? -1 : b === "System (online)" ? 1 : a.localeCompare(b); }).map(function(n){ return '<option' + (f.rby === n ? " selected" : "") + '>' + esc(n) + '</option>'; }).join("") + '</select></label>' +
-    '<label style="display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="r-un"' + (f.runrec ? " checked" : "") + '> Not yet reconciled only</label>' +
-    (recOn ? '<button class="btn line sm" id="r-clear" type="button">Clear</button>' : "") + '</div>';
-  if (recOn){
-    var tot = 0, by = {}, todo = 0;
-    list.forEach(function(b){ var a = Number(b.amountPaid || b.amount) || 0, m = methodName(b); tot += a; by[m] = (by[m] || 0) + a; if (!b.reconciled) todo++; });
-    rh += '<div class="row" style="gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px"><span><b>' + list.length + '</b> payment' + (list.length === 1 ? "" : "s") + ' · <b>' + money(tot) + '</b></span>' +
-      Object.keys(by).sort().map(function(m){ return '<span class="tag">' + esc(m) + ' ' + money(by[m]) + '</span>'; }).join("") +
-      '<span style="flex:1"></span>' + (todo ? '<button class="btn sm' + (S.recArmed ? " danger" : "") + '" id="r-all" type="button"' + (S.recBusy ? " disabled" : "") + (S.recArmed ? ' style="background:#D92D20;border-color:#D92D20;color:#fff"' : "") + '>' + (S.recBusy ? "Saving…" : S.recArmed ? "Confirm: mark " + todo + " as reconciled" : "Mark " + todo + " shown as reconciled") + '</button>' + (S.recArmed ? '<button class="btn line sm" id="r-keep" type="button">Cancel</button>' : "") : '<span class="tag p-paid">All shown are reconciled ✓</span>') + '</div>';
-  }
-  h += rh + '</div>';
   h += '<div class="tbl"><table><thead><tr><th>Ref / slot</th><th>Name on board</th><th>Donor</th><th>Amount</th><th>Status</th><th>Payment</th><th>Email</th><th>Reconciled</th><th>Actions</th></tr></thead><tbody>';
   h += list.map(function(b){
     var paidRow = isPaid(b);
@@ -386,8 +363,8 @@ function loadExcelJs(){
   if (!excelJsReady) excelJsReady = new Promise(function(res, rej){ var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"; s.onload = res; s.onerror = function(){ excelJsReady = null; rej(new Error("load")); }; document.head.appendChild(s); });
   return excelJsReady;
 }
-function signoffSheet(csv, mode){
-  var all = parseCsv(csv), head = all[0].slice(0, 16), data = all.slice(1).filter(function(r){ return r.length > 1 && /^(paid|unplaced)$/.test(r[2]); }).map(function(r){ return r.slice(0, 16); });
+function signoffSheet(csv, mode, only){
+  var all = parseCsv(csv), head = all[0].slice(0, 16), data = all.slice(1).filter(function(r){ return r.length > 1 && /^(paid|unplaced)$/.test(r[2]) && (!only || only.refs[r[0]]); }).map(function(r){ return r.slice(0, 16); });
   var now = new Date(), when = now.toLocaleString("en-SG", { timeZone: "Asia/Singapore", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
   var numCols = [6, 7], paidIx = 7, statusIx = 2;
   var paidRows = data.filter(function(r){ return /^(paid|unplaced)$/.test(r[statusIx]); });
@@ -396,7 +373,7 @@ function signoffSheet(csv, mode){
     var wb = new ExcelJS.Workbook(); wb.creator = "Masjid Al-Abdul Razak"; wb.created = now;
     var ws = wb.addWorksheet((mode === "live" ? "Live" : "Test") + " bookings", { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
     var thin = { style: "thin", color: { argb: "FFDDD0B4" } };
-    ws.mergeCells("A1:P1"); ws.getCell("A1").value = "Masjid Al-Abdul Razak · Ramadan Infaq 1448H · " + (mode === "live" ? "Live" : "Test") + " bookings"; ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF092E6E" } };
+    ws.mergeCells("A1:P1"); ws.getCell("A1").value = "Masjid Al-Abdul Razak · Ramadan Infaq 1448H · " + (mode === "live" ? "Live" : "Test") + " bookings" + (only ? " · " + only.label : ""); ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF092E6E" } };
     ws.mergeCells("A2:P2"); ws.getCell("A2").value = "Pulled on: " + when + " (Singapore time)"; ws.getCell("A2").font = { size: 11 };
     ws.mergeCells("A3:P3"); ws.getCell("A3").value = paidRows.length + " paid bookings (cancelled, released and unpaid ones left out) · Total paid: $" + totalPaid.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); ws.getCell("A3").font = { size: 11, color: { argb: "FF5B6159" } };
     var hr = ws.addRow([]); hr = ws.getRow(5); hr.values = head; hr.font = { bold: true, color: { argb: "FF1C2420" } };
@@ -622,9 +599,43 @@ function processImport(){
 }
 
 // ---------- Export report ----------
+function recList(){
+  var f = S.f;
+  return S.rows.filter(function(b){
+    if (!(b.status === "paid" || b.status === "unplaced")) return false;
+    if (b.mode && S.cfg && b.mode !== S.cfg.mode) return false;
+    if (f.rdate && paidYmd(b) !== f.rdate) return false;
+    if (f.rby && collector(b) !== f.rby) return false;
+    if (f.runrec && b.reconciled) return false;
+    return true;
+  }).sort(function(a, b){ return new Date(a.paidAt || 0) - new Date(b.paidAt || 0); });
+}
+function recCard(){
+  var f = S.f; if (!f.rdate && !S._recInit){ S._recInit = true; f.rdate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" }); }
+  var list = recList();
+  var people = {}; S.rows.forEach(function(b){ if (b.status === "paid" || b.status === "unplaced") people[collector(b)] = 1; });
+  ["System (online)"].concat(OFFICERS).forEach(function(n){ people[n] = 1; });
+  var tot = 0, by = {}, todo = 0;
+  list.forEach(function(b){ var a = Number(b.amountPaid || b.amount) || 0, m = methodName(b); tot += a; by[m] = (by[m] || 0) + a; if (!b.reconciled) todo++; });
+  var h = '<div class="card"><h2>Daily reconciliation</h2><p class="muted" style="margin:0">Pick the day and who collected. Only that person\'s paid collections for that day are listed, so you can check them against the cash, NETS slips or bank statement and tick them off.</p>' +
+    '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<label class="f" style="margin:0"><span>Collected on</span><input type="date" id="r-date" value="' + esc(f.rdate) + '"></label>' +
+    '<label class="f" style="margin:0"><span>Collected by</span><select id="r-by"><option value="">Everyone</option>' + Object.keys(people).sort(function(a, b){ return a === "System (online)" ? -1 : b === "System (online)" ? 1 : a.localeCompare(b); }).map(function(n){ return '<option' + (f.rby === n ? " selected" : "") + '>' + esc(n) + '</option>'; }).join("") + '</select></label>' +
+    '<label style="display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="r-un"' + (f.runrec ? " checked" : "") + '> Not yet reconciled only</label></div>' +
+    '<div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><span><b>' + list.length + '</b> payment' + (list.length === 1 ? "" : "s") + ' · <b>' + money(tot) + '</b></span>' +
+    Object.keys(by).sort().map(function(m){ return '<span class="tag">' + esc(m) + ' ' + money(by[m]) + '</span>'; }).join("") + '<span style="flex:1"></span>' +
+    (list.length ? '<button class="btn line sm" id="r-xls" type="button">Download this list (Excel)</button>' : "") +
+    (todo ? '<button class="btn sm" id="r-all" type="button"' + (S.recBusy ? " disabled" : "") + (S.recArmed ? ' style="background:#D92D20;border-color:#D92D20;color:#fff"' : "") + '>' + (S.recBusy ? "Saving…" : S.recArmed ? "Confirm: mark " + todo + " as reconciled" : "Mark " + todo + " as reconciled") + '</button>' + (S.recArmed ? '<button class="btn line sm" id="r-keep" type="button">Cancel</button>' : "") : (list.length ? '<span class="tag p-paid">All reconciled ✓</span>' : "")) + '</div>';
+  h += '<div class="tbl"><table><thead><tr><th>Reconciled</th><th>Receipt / ref</th><th>Time</th><th>Donor</th><th>For</th><th>Amount</th><th>Payment</th><th>Reference</th><th>Collected by</th></tr></thead><tbody>' +
+    (list.length ? list.map(function(b){ var t = b.paidAt ? new Date(b.paidAt).toLocaleTimeString("en-SG", { timeZone: "Asia/Singapore", hour: "numeric", minute: "2-digit" }) : "";
+      return '<tr><td><label><input type="checkbox" data-rec="' + esc(b._id) + '"' + (b.reconciled ? " checked" : "") + '> Yes</label></td><td><code>' + esc(b.groupRef || b._id) + '</code>' + (b.groupRef ? '<br><small class="muted">' + esc(b._id) + '</small>' : "") + '</td><td>' + (b.paidDateOnly ? '<small class="muted">date only</small>' : esc(t)) + '</td>' +
+        '<td>' + esc(b.donorName || nameOf(b)) + '</td><td>' + (isGen(b) ? "Any amount" : esc(dayLabel(b.day)) + '<br><small class="muted">' + esc(slotTxt(b.slotKey)) + '</small>') + '</td><td>' + money(b.amountPaid || b.amount) + '</td><td>' + esc(methodName(b)) + '</td><td><small>' + esc(b.bankRef || b.hitpayPaymentId || "") + '</small></td><td><small>' + esc(collector(b)) + '</small></td></tr>'; }).join("")
+      : '<tr><td colspan="9" class="muted">No paid collections match this day and collector.</td></tr>') + '</tbody></table></div></div>';
+  return h;
+}
 function exportTab(){
   var c = S.cfg;
-  return '<div class="card"><h2>Export report</h2><p class="muted" style="margin:0"><b>Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</b> gives an Excel sheet for sign-off: columns A to P (reference to payment method, plus Received by: the officer for manual payments and bank imports, or System for online payments), the day and time it was pulled, the total paid, and lines for Submitted by, Checked by and signatures. <b>Download everything</b> gives every column for every booking, test and live. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
+  return recCard() + '<div class="card"><h2>Export report</h2><p class="muted" style="margin:0"><b>Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</b> gives an Excel sheet for sign-off: columns A to P (reference to payment method, plus Received by: the officer for manual payments and bank imports, or System for online payments), the day and time it was pulled, the total paid, and lines for Submitted by, Checked by and signatures. <b>Download everything</b> gives every column for every booking, test and live. Match the HitPay payout report using the Reference column, which is also the HitPay reference number.</p><div class="row"><button class="btn" id="x-cur">Download ' + (c.mode === "live" ? "live" : "test") + ' bookings</button><button class="btn line" id="x-all">Download everything</button></div></div>';
 }
 
 // ---------- Settings ----------
@@ -658,19 +669,6 @@ function wire(){
     $("fq").oninput = function(e){ S.f.q = e.target.value; clearTimeout(S._t); S._t = setTimeout(function(){ render(); var el = $("fq"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 250); };
     $("fs").onchange = function(e){ S.f.status = e.target.value; render(); };
     $("fd").onchange = function(e){ S.f.day = e.target.value; render(); };
-    $("r-date").onchange = function(e){ S.f.rdate = e.target.value; S.recArmed = false; render(); };
-    $("r-by").onchange = function(e){ S.f.rby = e.target.value; S.recArmed = false; render(); };
-    $("r-un").onchange = function(e){ S.f.runrec = e.target.checked; S.recArmed = false; render(); };
-    if ($("r-clear")) $("r-clear").onclick = function(){ S.f.rdate = ""; S.f.rby = ""; S.f.runrec = false; S.recArmed = false; render(); };
-    if ($("r-keep")) $("r-keep").onclick = function(){ S.recArmed = false; render(); };
-    if ($("r-all")) $("r-all").onclick = function(){
-      if (!S.recArmed){ S.recArmed = true; render(); clearTimeout(S.recT); S.recT = setTimeout(function(){ if (S.recArmed && !S.recBusy){ S.recArmed = false; render(); } }, 8000); return; }
-      var f = S.f, ids = S.rows.filter(function(b){ return (b.status === "paid" || b.status === "unplaced") && !b.reconciled && (!f.rdate || paidYmd(b) === f.rdate) && (!f.rby || collector(b) === f.rby) && (!f.day || String(b.day) === f.day); }).map(function(b){ return b._id; });
-      S.recArmed = false; S.recBusy = true; render();
-      var done = 0, failed = 0;
-      ids.reduce(function(pr, id){ return pr.then(function(){ return api({ action: "update", ref: id, reconciled: true }).then(function(r){ if (r && !r.error){ done++; S.rows.forEach(function(b){ if (b._id === id) b.reconciled = true; }); } else failed++; }, function(){ failed++; }); }); }, Promise.resolve())
-        .then(function(){ S.recBusy = false; S.msg = done + " marked as reconciled" + (failed ? "; " + failed + " failed, try again" : "") + "."; refresh(); });
-    };
     on("[data-rec]", "onchange", function(e){ act({ action: "update", ref: e.target.dataset.rec, reconciled: e.target.checked }, "Saved."); });
     on("[data-mail]", "onclick", function(e){ e.target.disabled = true; e.target.textContent = "Sending…"; act({ action: "resendEmail", ref: e.target.dataset.mail }, "Email sent again. Check the Email column for the result."); });
     on("[data-edit]", "onclick", function(e){ S.editing = e.target.dataset.edit; S.moving = ""; render(); });
@@ -761,6 +759,22 @@ function wire(){
     var dl = function(mode){ api({ action: "export", mode: mode }).then(function(r){ if (!r.csv) { S.err = "Export failed."; render(); return; } download(r.csv, "ramadan-infaq-1448h-" + (mode || S.cfg.mode) + "-" + new Date().toISOString().slice(0,10) + ".csv"); }).catch(function(){ S.err = "Export failed."; render(); }); };
     $("x-cur").onclick = function(e){ var btn = e.target; btn.disabled = true; btn.textContent = "Preparing…"; api({ action: "export", mode: "" }).then(function(r){ if (!r.csv) throw new Error("export"); return signoffSheet(r.csv, S.cfg.mode); }).catch(function(){ S.err = "Download failed. Check the connection and try again."; }).then(function(){ render(); }); };
     $("x-all").onclick = function(){ dl("all"); };
+    $("r-date").onchange = function(e){ S.f.rdate = e.target.value; S.recArmed = false; render(); };
+    $("r-by").onchange = function(e){ S.f.rby = e.target.value; S.recArmed = false; render(); };
+    $("r-un").onchange = function(e){ S.f.runrec = e.target.checked; S.recArmed = false; render(); };
+    on("[data-rec]", "onchange", function(e){ act({ action: "update", ref: e.target.dataset.rec, reconciled: e.target.checked }, "Saved."); });
+    if ($("r-keep")) $("r-keep").onclick = function(){ S.recArmed = false; render(); };
+    if ($("r-xls")) $("r-xls").onclick = function(e){ var btn = e.target, refs = {}; recList().forEach(function(b){ refs[b._id] = 1; });
+      var label = (S.f.rdate ? "Collected " + new Date(S.f.rdate + "T12:00:00+08:00").toLocaleDateString("en-SG", { day: "numeric", month: "long", year: "numeric" }) : "All days") + " · " + (S.f.rby || "Everyone");
+      btn.disabled = true; btn.textContent = "Preparing…"; api({ action: "export", mode: "" }).then(function(r){ if (!r.csv) throw new Error("export"); return signoffSheet(r.csv, S.cfg.mode, { refs: refs, label: label }); }).catch(function(){ S.err = "Download failed. Check the connection and try again."; }).then(function(){ render(); }); };
+    if ($("r-all")) $("r-all").onclick = function(){
+      if (!S.recArmed){ S.recArmed = true; render(); clearTimeout(S.recT); S.recT = setTimeout(function(){ if (S.recArmed && !S.recBusy){ S.recArmed = false; render(); } }, 8000); return; }
+      var ids = recList().filter(function(b){ return !b.reconciled; }).map(function(b){ return b._id; });
+      S.recArmed = false; S.recBusy = true; render();
+      var done = 0, failed = 0;
+      ids.reduce(function(pr, id){ return pr.then(function(){ return api({ action: "update", ref: id, reconciled: true }).then(function(r){ if (r && !r.error){ done++; S.rows.forEach(function(b){ if (b._id === id) b.reconciled = true; }); } else failed++; }, function(){ failed++; }); }); }, Promise.resolve())
+        .then(function(){ S.recBusy = false; S.msg = done + " marked as reconciled" + (failed ? "; " + failed + " failed, try again" : "") + "."; refresh(); });
+    };
   }
   if (S.tab === "settings"){
     $("e-save").onclick = function(){ S.testRes = null; act({ action: "config", email: { template: $("e-tpl").value, notifyTemplate: $("e-ntpl").value, notify: $("e-notify").value } }, "Email settings saved.").then(function(r){ if (r && r.error === "invalid"){ S.err = "Check the office email addresses (up to 5, separated by commas)."; render(); } }); };
