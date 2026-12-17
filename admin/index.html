@@ -102,7 +102,7 @@ var store = { get: function(k){ try { return localStorage.getItem(k); } catch(_)
 var key = ""; try { key = sessionStorage.getItem("infaq.admin") || ""; } catch(_){}
 var seenAt = Number(store.get("infaq.seenAt")) || (Date.now() - 3600e3);
 var S = { tab: "live", rows: [], cfg: null, board: null, f: { q: "", status: "active", day: "", rdate: "", rby: "", runrec: false }, dq: "", armed: "", msg: "", err: "", chime: store.get("infaq.chime") === "1", knownPaid: null, testRes: null,
-  man: { day: 1, slot: "", picks: [], paidDate: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: "cash", bankRef: "", note: "" }, editing: "", moving: "", mv: { day: 1, amt: 0, key: "", ok: false } };
+  man: { day: 1, slot: "", picks: [], paidDate: "", paidTime: "", displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: "cash", bankRef: "", note: "" }, editing: "", moving: "", mv: { day: 1, amt: 0, key: "", ok: false } };
 var STATUS = { held: "Waiting for payment", paid: "Paid", review: "Needs review", unplaced: "Paid, no slot", released: "Released", cancelled: "Cancelled", error: "Error" };
 
 function api(body){
@@ -354,8 +354,13 @@ function manualTab(){
     (m.slot === "general" ? '<label class="f"><span>Amount (SGD)<span class="req" aria-hidden="true"> *</span></span><input type="text" id="m-amount" inputmode="decimal" value="' + esc(m.amount || "") + '"></label>' : "") +
     '<label class="f"><span>Receiving officer<span class="req" aria-hidden="true"> *</span></span><select id="m-officer"><option value="">Choose…</option>' + OFFICERS.map(function(o){ return '<option' + (m.officer === o ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></label>' +
     '<label class="f"><span>Paid by<span class="req" aria-hidden="true"> *</span></span><select id="m-source"><option value="cash"' + (m.source === "cash" ? " selected" : "") + '>Cash</option><option value="bank"' + (m.source === "bank" ? " selected" : "") + '>Bank transfer / PayNow to UEN</option><option value="nets"' + (m.source === "nets" ? " selected" : "") + '>NETS</option><option value="cheque"' + (m.source === "cheque" ? " selected" : "") + '>Cheque</option></select></label>' +
-    (function(){ var today = sgToday(), past = new Date(Date.now() - 60 * 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" }), v = m.paidDate || today;
-      return '<label class="f"><span>Date received<span class="req" aria-hidden="true"> *</span></span><small>The day the donor paid. Change it if you are entering an after-hours payment the next day.</small><input type="date" id="m-paidDate" value="' + v + '" max="' + today + '" min="' + past + '"' + (v !== today ? ' style="border-color:#D97706;background:#FFF7E6"' : "") + '>' + (v !== today ? '<small style="color:#B45309">Not today: the receipt and reconciliation will use ' + new Date(v + "T12:00:00+08:00").toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" }) + '.</small>' : "") + '</label>'; })() +
+    (function(){ var today = sgToday(), past = new Date(Date.now() - 60 * 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" }), v = m.paidDate || today, off = v !== today || !!m.paidTime;
+      var nowT = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Singapore", hour: "2-digit", minute: "2-digit" });
+      var when = new Date(v + "T" + (m.paidTime || "12:00") + ":00+08:00");
+      return '<div class="f" style="display:flex;flex-direction:column;gap:4px;grid-column:span 2"><span>Date and time received<span class="req" aria-hidden="true"> *</span></span><small>When the donor paid. Leave as is for a payment received just now.</small>' +
+        '<div class="row" style="gap:6px;flex-wrap:nowrap"><input type="date" id="m-paidDate" value="' + v + '" max="' + today + '" min="' + past + '" style="flex:1;min-width:150px' + (off ? ';border-color:#D97706;background:#FFF7E6' : "") + '">' +
+        '<input type="time" id="m-paidTime" value="' + (m.paidTime || (v === today ? nowT : "")) + '" style="max-width:130px' + (off ? ';border-color:#D97706;background:#FFF7E6' : "") + '"></div>' +
+        (off ? '<small style="color:#B45309">Receipt and reconciliation will use ' + when.toLocaleDateString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", year: "numeric" }) + (m.paidTime ? ", " + when.toLocaleTimeString("en-SG", { timeZone: "Asia/Singapore", hour: "numeric", minute: "2-digit" }) : " (no time)") + '. <a href="#" id="m-now">Use now</a></small>' : "") + '</div>'; })() +
     '<label class="f"><span>Reference' + (m.source === "cash" ? "" : '<span class="req" aria-hidden="true"> *</span>') + '</span><small>Bank ref, NETS receipt no. or cheque no. and bank. Required except for cash.</small><input type="text" id="m-bankRef" value="' + esc(m.bankRef) + '"></label>' +
     '<label class="f"><span>Name on board' + (m.anonymous ? "" : '<span class="req" aria-hidden="true"> *</span>') + '</span><small>Not needed if shown as Hamba Allah.</small><input type="text" id="m-displayName" maxlength="32" value="' + esc(m.displayName) + '"></label>' +
     '<label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:18px"><input type="checkbox" id="m-anonymous"' + (m.anonymous ? " checked" : "") + '> Show as Hamba Allah</label>' +
@@ -749,7 +754,8 @@ function wire(){
     if ($("m-pick")) $("m-pick").onclick = function(){ if (m.slot && m.slot !== "general" && m.picks.indexOf(m.slot) < 0) m.picks.push(m.slot); m.slot = ""; render(); };
     on("[data-unpick]", "onclick", function(e){ var k = e.currentTarget.dataset.unpick, i = m.picks.indexOf(k); if (i >= 0) m.picks.splice(i, 1); render(); });
     if ($("m-amount")) $("m-amount").oninput = function(e){ m.amount = e.target.value.replace(/[^\d.]/g, ""); };
-    ["source","bankRef","displayName","donorName","email","phone","note","paidDate"].forEach(function(k){ var el = $("m-" + k); el[el.tagName === "SELECT" ? "onchange" : k === "paidDate" ? "onchange" : "oninput"] = function(e){ m[k] = e.target.value; if (k === "source" || k === "paidDate") render(); }; });
+    ["source","bankRef","displayName","donorName","email","phone","note","paidDate","paidTime"].forEach(function(k){ var el = $("m-" + k); el[el.tagName === "SELECT" || k === "paidDate" || k === "paidTime" ? "onchange" : "oninput"] = function(e){ m[k] = e.target.value; if (k === "source" || k === "paidDate" || k === "paidTime") render(); }; });
+    if ($("m-now")) $("m-now").onclick = function(e){ e.preventDefault(); m.paidDate = ""; m.paidTime = ""; render(); };
     $("m-anonymous").onchange = function(e){ m.anonymous = e.target.checked; render(); };
     $("m-add").onclick = function(){
       var keys = m.picks.slice(); if (m.slot && m.slot !== "general" && keys.indexOf(m.slot) < 0) keys.push(m.slot);
@@ -763,11 +769,15 @@ function wire(){
       if (m.source !== "cash" && !m.bankRef.trim()) miss.push("reference");
       if (miss.length){ S.err = "Please fill in: " + miss.join(", ") + "."; render(); return; }
       var req = { action: "manual", officer: m.officer, displayName: m.displayName, anonymous: m.anonymous, donorName: m.donorName, email: m.email, phone: m.phone, source: m.source, bankRef: m.bankRef, note: m.note };
-      if (m.paidDate && m.paidDate !== sgToday()){ if (m.paidDate > sgToday()){ S.err = "Date received can't be in the future."; render(); return; } req.paidDate = m.paidDate; }
+      var pdv = m.paidDate || sgToday();
+      if (pdv !== sgToday() || m.paidTime){
+        if (new Date(pdv + "T" + (m.paidTime || "00:00") + ":00+08:00").getTime() > Date.now() + 5 * 60e3){ S.err = "Date and time received can't be in the future."; render(); return; }
+        req.paidDate = pdv; if (m.paidTime) req.paidTime = m.paidTime;
+      }
       if (gen) { req.slotKey = "general"; req.amount = m.amount; } else if (keys.length === 1) req.slotKey = keys[0]; else req.slotKeys = keys;
       $("m-add").disabled = true; act(req, keys.length > 1 ? "Saved " + keys.length + " slots in one payment. They're on the TV now." : "Saved. It's on the TV now.").then(function(r){
         if (r && r.error === "taken" && r.slotKey){ var i = m.picks.indexOf(r.slotKey); if (i >= 0) m.picks.splice(i, 1); if (m.slot === r.slotKey) m.slot = ""; S.err = "Slot " + slotTxt(r.slotKey) + " was just taken, so nothing was saved. It has been removed from the list; check and submit again."; render(); return; }
-        if (r && !r.error){ S.lastManual = { ref: r.row._id, amount: r.amount || r.row.amountPaid || r.row.amount, group: r.groupRef || "", count: (r.rows || [r.row]).length }; S.man = { day: m.day, slot: "", picks: [], paidDate: m.paidDate, officer: m.officer, displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: m.source, bankRef: "", note: "" }; render(); } });
+        if (r && !r.error){ S.lastManual = { ref: r.row._id, amount: r.amount || r.row.amountPaid || r.row.amount, group: r.groupRef || "", count: (r.rows || [r.row]).length }; S.man = { day: m.day, slot: "", picks: [], paidDate: m.paidDate, paidTime: "", officer: m.officer, displayName: "", anonymous: false, donorName: "", email: "", phone: "", source: m.source, bankRef: "", note: "" }; render(); } });
     };
   }
   if (S.tab === "import"){
