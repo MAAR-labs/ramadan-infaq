@@ -117,7 +117,7 @@ function login(err){
 }
 function refresh(){
   return Promise.all([api({ action: "list" }), fetch(API + "infaqBoard", { cache: "no-store" }).then(function(r){ return r.json(); })])
-    .then(function(res){ if (res[0].error) throw res[0]; S.rows = res[0].rows; S.cfg = res[0].cfg; S.board = res[1]; checkNew(); render(); })
+    .then(function(res){ if (res[0].error) throw res[0]; S.rows = res[0].rows; S.cfg = res[0].cfg; S.board = res[1]; buildSpots(); checkNew(); render(); })
     .catch(function(e){ if (e && e.passcode){ key = ""; try { sessionStorage.removeItem("infaq.admin"); } catch(_){} login("Wrong passcode."); } else { S.err = "Couldn't load bookings. Check the connection and try again."; if (S.cfg) render(); else $("app").innerHTML = '<div class="wrap"><div class="msg e">' + S.err + '</div></div>'; } });
 }
 function act(body, okMsg){
@@ -140,6 +140,29 @@ var TIERS = [100, 250, 300, 400, 500];
 function openOf(day, amt){ return slotsOf(day).filter(function(s){ return s.s === "o" && (!amt || s.a === amt); }); }
 function nameOfRef(ref){ var b = S.rows.filter(function(x){ return x._id === ref; })[0]; return b ? (b.donorName || nameOf(b)) : ""; }
 function slotTxt(k){ return k === "general" ? "Any amount (no slot)" : String(k || "").replace(/-/g, "·"); }
+// The printed boards for nights 21-30 keep the old layout. Extra online $100 slots share a bigger printed spot:
+// e.g. three $100 donors fill one printed $300 spot, four fill a $400 spot.
+var PRINTED = (function(){ var o = {}; for (var d = 21; d <= 30; d++) o[d] = d % 2 ? { 100: 21, 250: 6, 300: 6, 400: 8, 500: 2 } : { 100: 15, 250: 4, 300: 7, 400: 6, 500: 2 }; return o; })();
+var SPOTS = {}, SPOTLIST = [];
+function buildSpots(){
+  SPOTS = {}; SPOTLIST = [];
+  (S.board && S.board.days || []).forEach(function(d){
+    var P = PRINTED[d.day]; if (!P) return;
+    var cnt = {}, byKey = {}; d.slots.forEach(function(x){ cnt[x.a] = (cnt[x.a] || 0) + 1; byKey[x.k] = x; });
+    var next = (P[100] || 0) + 1;
+    [300, 400, 500].forEach(function(a){
+      for (var n = (cnt[a] || 0) + 1; n <= (P[a] || 0); n++){
+        var per = a / 100; if (next + per - 1 > (cnt[100] || 0)) return;
+        var keys = []; for (var i = 0; i < per; i++) keys.push(d.day + "-100-" + (next + i)); next += per;
+        var sp = { spot: d.day + "-" + a + "-" + n, day: d.day, amt: a, n: n, keys: keys, slots: keys.map(function(k){ return byKey[k]; }) };
+        SPOTLIST.push(sp);
+        keys.forEach(function(k, i){ SPOTS[k] = { sp: sp, part: i + 1 }; });
+      }
+    });
+  });
+}
+function boardTxt(k){ var m = SPOTS[k]; return m ? "board " + slotTxt(m.sp.spot) + " (" + m.part + " of " + m.sp.keys.length + ")" : slotTxt(k); }
+function spotNames(sp){ return sp.slots.map(function(x){ return x && x.s === "p" ? x.n : "…"; }).join(" / "); }
 function needsSticker(b){ return (b.status === "paid" && !b.sticker) || (b.status === "cancelled" && b.stickerTask === "remove"); }
 function newCount(){ return S.rows.filter(function(b){ return isPaid(b) && evTime(b) > seenAt; }).length; }
 
@@ -191,7 +214,7 @@ function liveTab(){
       if (isGen(b)) hint = '<span class="hint done">Any amount · TV only, no sticker</span>';
       else if (b.status === "unplaced") hint = '<span class="hint wait">Paid but no slot. See Bookings</span>';
       else if (b.sticker) hint = '<span class="hint done">Sticker up</span>';
-      else { hint = '<span class="hint go">Put up sticker at ' + esc(slotTxt(b.slotKey)) + '</span>'; btn = '<button class="btn sm" data-stk="' + esc(b._id) + '">Sticker done</button>'; }
+      else { hint = '<span class="hint go">Put up sticker at ' + esc(boardTxt(b.slotKey)) + '</span>'; btn = '<button class="btn sm" data-stk="' + esc(b._id) + '">Sticker done</button>'; }
     } else if (b.status === "held"){
       var left = Math.round((Number(b.holdUntil) - Date.now()) / 60000);
       hint = '<span class="hint wait">' + (left > 0 ? "Paying now, don't sticker yet (" + left + " min left)" : "Hold ended, checking with HitPay") + '</span>';
@@ -207,17 +230,29 @@ function liveTab(){
 }
 
 // ---------- Sticker tasks ----------
+function sharedCard(){
+  if (!SPOTLIST.length) return "";
+  var byDay = {}, used = SPOTLIST.filter(function(sp){ return sp.slots.some(function(x){ return x && x.s === "p"; }); });
+  used.forEach(function(sp){ (byDay[sp.day] = byDay[sp.day] || []).push(sp); });
+  return '<div class="card"><h2>Shared spots on the printed boards (nights 21–30)</h2><p class="muted" style="margin:0 0 10px">The printed boards still have the old $300 and $400 spots. Each of those spots is now shared by 3 or 4 online $100 slots. Put the names together on that spot, or write one combined sticker once it is full. ' + used.length + ' of ' + SPOTLIST.length + ' shared spots have names so far; empty ones are not listed.</p>' +
+    Object.keys(byDay).sort(function(a, b){ return a - b; }).map(function(d){
+      return '<h3 style="margin:12px 0 6px;font-size:15px">Night ' + d + '</h3>' + byDay[d].map(function(sp){
+        var filled = sp.slots.filter(function(x){ return x && x.s === "p"; }).length;
+        return '<div class="stk" style="--c:var(--t' + sp.amt + ')"><code>' + esc(slotTxt(sp.spot)) + '</code><div><b style="display:block">' + esc(spotNames(sp)) + '</b><small>' + filled + ' of ' + sp.keys.length + ' names · online $100 slots ' + esc(slotTxt(sp.keys[0])) + ' to ' + esc(sp.keys[sp.keys.length - 1].split("-")[2]) + '</small></div><span class="tag ' + (filled === sp.keys.length ? 'p-paid">Full' : '">' + (filled ? "Partly filled" : "Empty")) + '</span></div>';
+      }).join("");
+    }).join("") + '</div>';
+}
 function stickersTab(tasks){
-  if (!tasks.length) return '<div class="card"><p class="muted" style="margin:0">No sticker tasks. New paid names, name changes, moves and releases show up here, grouped by day, with the slot to use.</p></div>';
+  if (!tasks.length) return '<div class="card"><p class="muted" style="margin:0">No sticker tasks. New paid names, name changes, moves and releases show up here, grouped by day, with the slot to use.</p></div>' + sharedCard();
   var byDay = {};
   tasks.forEach(function(b){ (byDay[b.day] = byDay[b.day] || []).push(b); });
   return '<div class="row noprint"><span class="muted" style="flex:1">Print this list for the volunteers, or tick each one off on a phone.</span><button class="btn line sm" id="print">Print list</button></div>' +
     Object.keys(byDay).sort(function(a, b){ return a - b; }).map(function(d){
     return '<div class="card"><h2>Day ' + d + '</h2>' + byDay[d].sort(function(a, b){ return String(a.slotKey).localeCompare(String(b.slotKey), undefined, { numeric: true }); }).map(function(b){
       var task = b.status === "cancelled" ? "Remove sticker" : b.stickerTask === "replace" ? "Replace sticker (name changed)" : /^move from/.test(b.stickerTask || "") ? "Move sticker " + slotTxt(b.stickerTask) : "Put up new sticker";
-      return '<div class="stk" style="--c:' + (isGen(b) ? 'var(--gold)' : 'var(--t' + b.amount + ')') + '"><code>' + esc(slotTxt(b.slotKey)) + '</code><div><span class="task">' + task + '</span><b style="display:block">' + esc(nameOf(b)) + '</b><small>' + money(b.amount) + ' · ' + esc(b._id) + '</small></div><button class="btn sm" data-stk="' + esc(b._id) + '">Done</button></div>';
+      return '<div class="stk" style="--c:' + (isGen(b) ? 'var(--gold)' : 'var(--t' + (SPOTS[b.slotKey] ? SPOTS[b.slotKey].sp.amt : b.amount) + ')') + '"><code>' + esc(SPOTS[b.slotKey] ? slotTxt(SPOTS[b.slotKey].sp.spot) : slotTxt(b.slotKey)) + '</code><div><span class="task">' + task + (SPOTS[b.slotKey] ? ' · shared spot, name ' + SPOTS[b.slotKey].part + ' of ' + SPOTS[b.slotKey].sp.keys.length : '') + '</span><b style="display:block">' + esc(nameOf(b)) + '</b><small>' + money(b.amount) + ' · ' + esc(b._id) + (SPOTS[b.slotKey] ? ' · online slot ' + esc(slotTxt(b.slotKey)) + '<br>On this spot: ' + esc(spotNames(SPOTS[b.slotKey].sp)) : '') + '</small></div><button class="btn sm" data-stk="' + esc(b._id) + '">Done</button></div>';
     }).join("") + '</div>';
-  }).join("");
+  }).join("") + sharedCard();
 }
 
 // ---------- Bookings ----------
@@ -244,7 +279,7 @@ function bookingsTab(){
     var name = b.anonymous ? "Hamba Allah" + (b.displayName ? ' <small>(' + esc(b.displayName) + ')</small>' : "") : esc(b.displayName);
     var move = "";
     if (S.moving === b._id) move = movePanel(b);
-    return '<tr><td><code>' + esc(b._id) + '</code><br><small>' + (isGen(b) ? "Any amount (no slot)" : 'Day ' + b.day + ' · ' + esc(slotTxt(b.slotKey))) + '</small>' + (b.groupRef ? '<br><small title="Paid together in one payment">Group ' + esc(b.groupRef) + ' · ' + (b.groupSize || "") + ' slots · ' + money(b.groupTotal) + '</small>' : "") + '</td>' +
+    return '<tr><td><code>' + esc(b._id) + '</code><br><small>' + (isGen(b) ? "Any amount (no slot)" : 'Day ' + b.day + ' · ' + esc(slotTxt(b.slotKey)) + (SPOTS[b.slotKey] ? '<br>Printed board: ' + esc(boardTxt(b.slotKey)) : '')) + '</small>' + (b.groupRef ? '<br><small title="Paid together in one payment">Group ' + esc(b.groupRef) + ' · ' + (b.groupSize || "") + ' slots · ' + money(b.groupTotal) + '</small>' : "") + '</td>' +
       '<td>' + name + (b.note ? '<br><small>“' + esc(b.note) + '”</small>' : "") + '</td>' +
       '<td>' + esc(b.donorName || "") + '<br><small>' + esc(b.email || "") + (b.phone ? " · " + esc(b.phone) : "") + '</small></td>' +
       '<td class="num">' + money(b.amount) + (b.amountPaid && Number(b.amountPaid) !== Number(b.amount) ? '<br><small>paid ' + money(b.amountPaid) + '</small>' : "") + '</td>' +
